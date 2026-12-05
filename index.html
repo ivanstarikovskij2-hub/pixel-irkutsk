@@ -9,14 +9,17 @@
 <meta property="og:description" content="ПК и PS5 в Иркутске, ул. Лермонтова, 277.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script src="app.js?v=3" defer></script>
 </head>
 <body>
 <header class="wrap header">
   <a class="brand" href="#top" aria-label="PiXEL, главная">PI<span>×</span>EL</a>
   <nav aria-label="Навигация"><a href="#zones">Зоны</a><a href="#tariffs">Тарифы</a><a href="#contacts">Контакты</a></nav>
-  <button class="button outline booking">Забронировать</button>
+  <div class="header-actions">
+    <button id="sound-toggle" class="button outline" type="button" aria-pressed="true">Звук включён</button>
+    <button class="button outline booking">Забронировать</button>
+  </div>
 </header>
 <main id="top" class="wrap">
   <section class="hero" aria-labelledby="main-title">
@@ -68,6 +71,16 @@
   </section>
 </main>
 <footer class="wrap footer"><a class="brand" href="#top">PI<span>×</span>EL</a><span>Иркутск · Лермонтова, 277</span><span>Демонстрационная версия сайта</span></footer>
+<dialog id="menu-dialog" aria-label="Раздел сайта">
+  <div class="menu-screen">
+    <div class="menu-top">
+      <a class="brand" href="#top">PI<span>×</span>EL</a>
+      <nav aria-label="Разделы клуба"><a href="#zones">Зоны</a><a href="#tariffs">Тарифы</a><a href="#contacts">Контакты</a></nav>
+      <button class="button outline menu-back" type="button" autofocus>На главную</button>
+    </div>
+    <div id="menu-content" class="wrap"></div>
+  </div>
+</dialog>
 <dialog id="booking-dialog" aria-labelledby="booking-title">
   <form id="booking-form">
     <button class="close" type="button" aria-label="Закрыть">×</button>
@@ -89,3 +102,4 @@
 </dialog>
 </body>
 </html>
+

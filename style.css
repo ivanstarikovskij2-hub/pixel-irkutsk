@@ -11,16 +11,38 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 @media(max-width:680px){.header{flex-wrap:wrap;padding:13px 0}.header nav{width:100%;order:3;gap:20px}.header .button{padding:6px 11px;font-size:14px}.hero{min-height:475px}.hero:after{background:linear-gradient(90deg,#131526ec,#19182f68),linear-gradient(0deg,#101117,transparent 63%)}.zone-card,.tariffs,.contacts{grid-template-columns:1fr}.section{padding-top:34px}.footer{flex-wrap:wrap}.zone-photo{min-height:200px}dl div{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 
-/* Impact marks stay clipped to the control, while sparks can fly past it. */
+.header-actions{display:flex;flex-wrap:wrap;gap:8px}
+#sound-toggle{font-size:13px;font-weight:700}
+#menu-dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#111119}
+#menu-dialog[open]{animation:menu-in .36s cubic-bezier(.16,1,.3,1) both}
+.menu-screen{min-height:100%;background:radial-gradient(ellipse at 82% 0,#3b2457 0,transparent 56%),radial-gradient(ellipse at 0 95%,#1b2c25 0,transparent 50%),#111119}
+.menu-top{width:min(1216px,92%);margin:auto;padding:20px 0;display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid var(--line)}
+.menu-top nav{display:flex;gap:22px}
+.menu-top nav a{text-decoration:none}
+.menu-top a[aria-current=page]{color:var(--accent);text-decoration:underline}
+#menu-content{padding-bottom:32px}
+#menu-content .section{padding-top:clamp(28px,6vw,80px)}
+@keyframes menu-in{from{opacity:0;clip-path:inset(5% 0 0 0)}to{opacity:1;clip-path:inset(0)}}
+@media(max-width:680px){
+  .header-actions{justify-content:flex-end}
+  .header .button{font-size:12px;padding:5px 8px}
+  .menu-top{flex-wrap:wrap}
+  .menu-top nav{width:100%;order:3;gap:16px;flex-wrap:wrap}
+}
+
+/* Impacts are decorative and never intercept the next click. */
 .hit-control:not(.close){position:relative}
 .hit-surface{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
-.hit-hole{position:absolute;width:15px;height:15px;translate:-50% -50%;background:radial-gradient(circle,#080910 0 29%,#24232d 31% 39%,#e0c3a0 45%,#655351 55%,#16131b 65%,transparent 73%);clip-path:polygon(47% 0,58% 15%,81% 8%,82% 28%,99% 41%,86% 54%,97% 75%,76% 74%,73% 96%,54% 83%,36% 100%,32% 80%,10% 84%,17% 65%,0 54%,15% 43%,6% 23%,29% 26%,27% 6%)}
-.hit-effect{position:fixed;z-index:1000;width:0;height:0;pointer-events:none}
-.hit-effect::before,.hit-effect::after,.hit-spark{content:"";position:absolute;pointer-events:none}
-.hit-effect::before{width:24px;height:24px;inset:-12px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#fff0a0 20%,#ffa436 40%,transparent 72%);animation:hit-flash .18s ease-out both}
-.hit-effect::after{width:30px;height:3px;left:-30px;top:-2px;border-radius:50%;transform:rotate(-30deg);transform-origin:right;background:linear-gradient(90deg,transparent,#ffc14f,#fff8cf);animation:hit-streak .14s ease-out both}
-.hit-spark{width:6px;height:2px;left:-3px;top:-1px;border-radius:50%;background:#ffcc72;box-shadow:0 0 5px #ff8a30;animation:hit-spark .28s ease-out both}
-@keyframes hit-flash{from{opacity:1;scale:.6}to{opacity:0;scale:1.75}}
-@keyframes hit-streak{from{opacity:1;scale:1}to{opacity:0;scale:.25 1}}
+.hit-hole{position:absolute;width:25px;height:24px;translate:-50% -50%;background:radial-gradient(ellipse at 49% 53%,#050609 0 27%,#22242e 30% 42%,#c2af8d 45%,#54483f 54%,#121018 66%,transparent 73%);clip-path:polygon(47% 0,58% 15%,81% 8%,82% 28%,99% 41%,86% 54%,97% 75%,76% 74%,73% 96%,54% 83%,36% 100%,32% 80%,10% 84%,17% 65%,0 54%,15% 43%,6% 23%,29% 26%,27% 6%)}
+.hit-hole::after{content:"";position:absolute;inset:0;background:conic-gradient(from 25deg,transparent 0 34deg,#eac390 38deg,transparent 43deg 125deg,#847266 129deg,transparent 134deg 240deg,#f3d9aa 245deg,transparent 250deg);mask-image:radial-gradient(circle,transparent 0 36%,#000 43%,transparent 72%)}
+.hit-effect{position:fixed;z-index:1000;width:0;height:0;pointer-events:none;color:#ff9044}
+.hit-effect.is-ricochet{color:#71e6ff}
+.hit-effect::before,.hit-effect::after,.hit-spark,.hit-ricochet-tracer{content:"";position:absolute;pointer-events:none}
+.hit-effect::before{width:100px;height:100px;inset:-50px;background:radial-gradient(circle,#fff 0%,#fff5b0 12%,currentColor 28%,transparent 71%);animation:hit-flash .28s ease-out both}
+.hit-effect::after{width:70px;height:70px;inset:-35px;background:radial-gradient(circle,#fff 0%,#ffe8a0 33%,currentColor 59%);clip-path:polygon(48% 0,57% 35%,97% 10%,67% 46%,100% 55%,63% 61%,74% 100%,50% 70%,27% 95%,34% 64%,0 57%,36% 46%,7% 14%,43% 36%);animation:hit-flash .2s ease-out both}
+.hit-spark{width:9px;height:3px;left:-4px;top:-1px;border-radius:50%;background:#fff3bd;box-shadow:0 0 8px currentColor;animation:hit-spark .38s ease-out both}
+.hit-ricochet-tracer{width:117px;height:4px;top:-2px;left:0;transform-origin:left center;border-radius:50%;background:linear-gradient(90deg,transparent,currentColor,#fff);box-shadow:0 0 9px currentColor;animation:hit-tracer .38s ease-out both}
+@keyframes hit-flash{from{opacity:1;scale:.63}to{opacity:0;scale:1.55}}
 @keyframes hit-spark{from{opacity:1;transform:rotate(var(--direction)) translateX(4px)}to{opacity:0;transform:rotate(var(--direction)) translateX(var(--distance)) scale(.25)}}
-@media (prefers-reduced-motion:reduce){.hit-effect{display:none}}
+@keyframes hit-tracer{from{opacity:1;transform:rotate(var(--ricochet-angle)) translateX(0) scaleX(.24)}to{opacity:0;transform:rotate(var(--ricochet-angle)) translateX(178px) scaleX(1.05)}}
+@media (prefers-reduced-motion:reduce){.hit-effect{display:none}#menu-dialog[open]{animation:none}}
