@@ -170,3 +170,23 @@ body{background:radial-gradient(ellipse at 75% -18%,#132b49 0,transparent 54%),v
   .hero-copy h1{font-size:clamp(63px,13.8vw,95px)}
   .home-rates .launch-card{min-height:105px}
 }
+
+[hidden]{display:none!important}
+.home-rates .equipment-card{position:relative;isolation:isolate;overflow:hidden;min-height:180px;padding:18px}
+.equipment-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.equipment-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1424fb 0%,#0b1424e0 35%,#0b142442 100%)}
+.equipment-copy{align-self:end;display:grid;gap:6px}
+.equipment-pc img{object-position:center 55%}
+.home-rates .equipment-ps{border-color:#b794ff;box-shadow:0 12px 32px #562b8690,inset 0 0 0 1px #e4c4ff55}
+.equipment-ps img{object-position:70% 50%}
+.equipment-ps::after{background:linear-gradient(90deg,#271341fa 1%,#271341c9 33%,#6238a92a 76%)}
+.home-rates .equipment-ps strong{color:#e0bbff}
+.home-rates .equipment-ps:hover{border-color:#ebd4ff}
+#menu-dialog[data-zone=ps] #zone-image,.ps-equipment img{object-position:center;object-fit:cover}
+#account-dialog{width:min(580px,94vw);background:linear-gradient(135deg,#162d45,#111827 62%);border-color:#42617d}
+#account-form label{margin-block:12px}
+.account-booking{background:#0b1528;border:1px solid var(--line);border-radius:8px;padding:12px;margin:12px 0}
+.account-booking p{margin:5px 0}
+.account-booking button{margin:5px 8px 0 0}
+#account-status{color:var(--accent)}
+@media(max-width:680px){.home-rates .equipment-card{min-height:155px}}

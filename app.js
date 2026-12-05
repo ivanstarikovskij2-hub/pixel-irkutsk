@@ -4,7 +4,7 @@ const zones = {
     description: 'Выбери время для соло-сессии или игры с друзьями. Попроси администратора подобрать соседние места для команды.'
   },
   ps: {
-    tag: 'TV-ЗОНА', title: 'PlayStation 5', image: 'night-tv.jpg', bookingImage: 'club-book-ps.jpg',
+    tag: 'TV-ЗОНА', title: 'PlayStation 5', image: 'console.jpg', bookingImage: 'console.jpg',
     description: 'Запланируй игру на PlayStation 5 с друзьями. Уточни у администратора доступные игры и число геймпадов.'
   }
 };
@@ -18,6 +18,9 @@ function selectZone(id) {
   document.querySelector('#zone-title').textContent = zone.title;
   document.querySelector('#zone-description').textContent = zone.description;
   document.querySelector('#zone-image').src = zone.image;
+  document.querySelector('#zone-image').alt = id === 'ps' ? 'PlayStation 5 и геймпад DualSense' : 'Игровые компьютеры PiXEL';
+  document.querySelector('#zone-photo-source').hidden = id === 'ps';
+  document.querySelector('#zone-device-caption').hidden = id !== 'ps';
   menu.dataset.zone = id;
   reveal(document.querySelector('.zone-card'));
   for (const item of zoneButtons) item.setAttribute('aria-pressed', String(item.dataset.zone === id));
@@ -37,6 +40,8 @@ let tariffRequest = false;
 function updateBookingPhoto() {
   const zone = zones[form.elements.zone.value];
   document.querySelector('#booking-image').src = zone.bookingImage;
+  document.querySelector('#booking-photo-source').hidden = form.elements.zone.value === 'ps';
+  document.querySelector('#booking-device-caption').hidden = form.elements.zone.value !== 'ps';
   document.querySelector('#booking-zone').textContent = zone.title;
 }
 
@@ -54,6 +59,7 @@ for (const button of document.querySelectorAll('.booking')) {
     request.hidden = true;
     form.hidden = false;
     dialog.dataset.mode = tariffRequest ? 'tariff' : 'booking';
+    form.querySelector('button[type=submit]').textContent = window.pixelAccount?.available && !tariffRequest ? 'Отправить заявку' : 'Подготовить сообщение';
     feedback.textContent = '';
     dialog.showModal();
   });
@@ -66,6 +72,10 @@ form.addEventListener('input', () => {
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
+  if (window.pixelAccount?.available && !tariffRequest) {
+    window.pixelAccount.reserve(form, feedback);
+    return;
+  }
   const data = new FormData(form);
   const [year, month, day] = data.get('date').split('-');
   const question = tariffRequest ? 'Подскажите, пожалуйста, стоимость и наличие мест.' : 'Есть свободные места и сколько это будет стоить?';
