@@ -9,12 +9,16 @@ const placesLabel = document.querySelector('#booking-places');
 const note = document.querySelector('#quote-note');
 const resultPanel = document.querySelector('#booking-result');
 const pay = document.querySelector('#booking-pay');
+const passPanel = document.querySelector('#booking-pass');
+const passImage = document.querySelector('#booking-qr');
+const passLink = document.querySelector('#booking-pass-link');
 const todayInIrkutsk = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Irkutsk' });
 let config = { ready: false };
 let token = null;
 let key;
 let running = false;
 let timer;
+let checkingToken;
 
 const fromForm = () => ({
   ...Object.fromEntries(new FormData(form)),
@@ -35,7 +39,7 @@ function refreshQuote() {
   submit.disabled = running || !config.ready || !price;
   if (!config.ready) note.textContent = 'Онлайн-бронирование пока недоступно. Уточнить время можно по телефону клуба.';
   else if (!price) note.textContent = 'Выбери дату и время по графику клуба. Начало сессии — с шагом в 15 минут.';
-  else note.textContent = config.testPayments ? 'Тестовый режим. Реальная оплата недоступна.' : 'Места удерживаются при создании заявки. Администратор подтверждает бронь после предоплаты.';
+  else note.textContent = config.testPayments ? 'Тестовый режим. Реальная оплата недоступна.' : 'QR-код появится после предоплаты. Бронь подтверждает администратор клуба.';
 }
 function option(text, value) { return new Option(text, value); }
 function setHours() {
@@ -103,13 +107,29 @@ function showResult(status) {
   pay.hidden = !status.paymentUrl;
   if (status.paymentUrl) pay.href = status.paymentUrl;
   else pay.removeAttribute('href');
+  passPanel.hidden = !status.pass;
+  if (status.pass) {
+    if (passImage.src !== status.pass.imageUrl) passImage.src = status.pass.imageUrl;
+    passLink.href = status.pass.url;
+  } else {
+    passImage.removeAttribute('src');
+    passLink.removeAttribute('href');
+  }
   form.hidden = true;
   resultPanel.hidden = false;
 }
 async function refreshStatus() {
-  if (!token || !dialog.open) return;
-  try { showResult(await api('status', { token })); feedback.textContent = ''; }
-  catch (error) { feedback.textContent = error.message; }
+  if (!token || !dialog.open || checkingToken === token) return;
+  const requestedToken = token;
+  checkingToken = requestedToken;
+  try {
+    const status = await api('status', { token: requestedToken });
+    if (dialog.open && token === requestedToken) { showResult(status); feedback.textContent = ''; }
+  } catch (error) {
+    if (dialog.open && token === requestedToken) feedback.textContent = error.message;
+  } finally {
+    if (checkingToken === requestedToken) checkingToken = undefined;
+  }
 }
 function startPolling() {
   clearInterval(timer);
@@ -150,7 +170,7 @@ form.addEventListener('submit', async event => {
     history.replaceState(null, '', '#booking=' + token);
     showResult(status);
     startPolling();
-    feedback.textContent = status.paymentUrl ? '' : 'Ссылка на оплату появится после ответа платёжного сервиса.';
+    feedback.textContent = status.paymentUrl || status.paid ? '' : 'Обнови статус, чтобы проверить ссылку на предоплату.';
   } catch (error) { feedback.textContent = error.message; }
   finally { running = false; if (!form.hidden) refreshQuote(); }
 });

@@ -241,6 +241,14 @@ body{background:radial-gradient(ellipse at 75% -18%,#132b49 0,transparent 54%),v
 #feedback:empty{display:none}
 #feedback{margin:10px 0}
 #booking-result .actions{margin-bottom:12px}
+.reserve-pass{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:14px;margin:14px 0;border:1px solid #435571;border-radius:12px;background:#111d31}
+.reserve-pass img{width:168px;height:168px;max-width:100%;object-fit:contain;background:#fff;border-radius:8px}
+.reserve-pass div{flex:1 1 190px}
+.reserve-pass h4{margin:0;color:#f4f8ff}
+.reserve-pass p{margin:4px 0;color:#c3d1e4}
+.pass-check{max-width:640px;margin:12vh auto 0;padding:24px}
+.pass-check h1{font-size:clamp(28px,6vw,48px);margin-bottom:12px}
+.pass-check p{color:#c3d1e4}
 #booking-dialog a:not(.button){font-size:14px}
 @media(max-width:680px){
   .reserve-layout{grid-template-columns:1fr}

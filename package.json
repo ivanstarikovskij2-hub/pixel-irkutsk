@@ -1,0 +1,13 @@
+{
+  "name": "pixel-irkutsk",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
+  }
+}

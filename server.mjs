@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { createReadStream, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import qrcode from 'qrcode-generator';
 import { quote, tariffs, zoneLabels, money } from './pricing.mjs';
 
 const env = process.env;
@@ -51,8 +52,22 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS assignments_seat ON assignments(zone,seat);
   CREATE TABLE IF NOT EXISTS edit_prompts (admin TEXT PRIMARY KEY, booking TEXT NOT NULL, message_id INTEGER NOT NULL, expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS booking_passes (
+    booking TEXT PRIMARY KEY REFERENCES reservations(id), code TEXT UNIQUE NOT NULL
+  );
+  INSERT INTO booking_passes (booking, code)
+    SELECT id, lower(hex(randomblob(24))) FROM reservations
+    WHERE payment_status='paid' AND status<>'cancelled'
+    ON CONFLICT(booking) DO NOTHING;
 `);
 const getBooking = db.prepare('SELECT * FROM reservations WHERE id=?');
+const addPass = db.prepare('INSERT INTO booking_passes (booking,code) VALUES (?,?) ON CONFLICT(booking) DO NOTHING');
+const getPassCode = db.prepare('SELECT code FROM booking_passes WHERE booking=?');
+const getActivePass = db.prepare(`
+  SELECT reservations.created FROM booking_passes
+  JOIN reservations ON reservations.id=booking_passes.booking
+  WHERE booking_passes.code=? AND reservations.payment_status='paid' AND reservations.status<>'cancelled'
+`);
 const formatDate = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Irkutsk', dateStyle: 'medium', timeStyle: 'short' });
 const statusLabels = { pending: 'Ждёт подтверждения', confirmed: 'Подтверждена', cancelled: 'Отменена' };
 const paymentLabels = { creating: 'Готовится', pending: 'Ожидает оплаты', paid: 'Оплачена', cancelled: 'Платёж отменён', refund_due: 'Оплачена, требуется возврат' };
@@ -172,6 +187,7 @@ function applyPayment(id, value) {
     if (row.payment_id !== value.id || row.payment_status !== pay || row.status !== status || row.payment_url !== url) {
       db.prepare('UPDATE reservations SET payment_id=?,payment_url=?,payment_status=?,status=?,revision=revision+1 WHERE id=?').run(value.id,url,pay,status,id);
     }
+    if (pay === 'paid' && row.payment_status !== 'paid') addPass.run(id,randomBytes(24).toString('hex'));
     return getBooking.get(id);
   });
 }
@@ -350,11 +366,32 @@ function secretMatches(value, expected) {
   return a.length === b.length && timingSafeEqual(a,b);
 }
 function publicStatus(row) {
+  const passCode = row.payment_status === 'paid' && row.status !== 'cancelled' ? getPassCode.get(row.id)?.code : null;
+  const passUrl = passCode ? `${origin}/pass/${passCode}` : null;
   return {
     number: row.id.slice(0,8).toUpperCase(), status: statusLabels[row.status], payment: paymentLabels[row.payment_status],
     paid: row.payment_status === 'paid', total: row.total, deposit: row.deposit, balance: row.total-row.deposit,
-    notified: Boolean(row.message_id), paymentUrl: row.status !== 'cancelled' && row.start > Date.now() && row.payment_status === 'pending' ? row.payment_url : null
+    notified: Boolean(row.message_id), paymentUrl: row.status !== 'cancelled' && row.start > Date.now() && row.payment_status === 'pending' ? row.payment_url : null,
+    pass: passUrl ? { url:passUrl, imageUrl:`${passUrl}.svg` } : null
   };
+}
+function sendPass(res, code, image) {
+  const pass = getActivePass.get(code);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  if (image) {
+    if (!pass) return res.writeHead(404).end();
+    const qr = qrcode(0, 'M');
+    qr.addData(`${origin}/pass/${code}`);
+    qr.make();
+    return res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' }).end(qr.createSvgTag(5, 20));
+  }
+  const title = pass ? 'Время регистрации брони' : 'QR-код недействителен';
+  const date = pass ? `<p><time datetime="${new Date(pass.created).toISOString()}">${formatDate.format(pass.created)}</time> · Иркутск</p>` : '';
+  res.writeHead(pass ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · PiXEL</title><link rel="stylesheet" href="/style.css?v=11"></head>
+<body><main class="pass-check"><h1>${title}</h1>${date}</main></body></html>`);
 }
 const assets = /^(?:index\.html|style\.css|booking\.mjs|pricing\.mjs|app\.js|[a-z][a-z0-9-]*\.jpg)$/;
 const types = { html:'text/html; charset=utf-8', css:'text/css; charset=utf-8', js:'text/javascript; charset=utf-8', mjs:'text/javascript; charset=utf-8', jpg:'image/jpeg' };
@@ -366,6 +403,11 @@ const server = createServer(async (req,res) => {
   try {
     const url = new URL(req.url,'http://localhost');
     const path = url.pathname;
+    const pass = /^\/pass\/([a-f0-9]{48})(\.svg)?$/.exec(path);
+    if (pass && req.method === 'GET') {
+      limit(req,'pass',120);
+      return sendPass(res,pass[1],Boolean(pass[2]));
+    }
     if (!path.startsWith('/api/')) {
       const file = path === '/' ? 'index.html' : path.slice(1);
       if (!assets.test(file) || !['GET','HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
