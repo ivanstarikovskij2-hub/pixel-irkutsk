@@ -224,7 +224,10 @@ body{background:radial-gradient(ellipse at 75% -18%,#132b49 0,transparent 54%),v
 .reserve-group input,.reserve-group select,.reserve-group textarea{background:#0b1423;border-color:#435571;color:#f2f7ff}
 .reserve-group label{font-weight:600}
 .reserve-group input:hover,.reserve-group select:hover,.reserve-group textarea:hover{border-color:var(--accent)}
-.optional{color:#a7b6cb;font-size:12px;display:inline}
+.reserve-extra{margin-top:10px;font-size:13px;color:#c3d1e4}
+.reserve-extra summary{width:fit-content;cursor:pointer;padding-block:6px}
+.reserve-extra summary:hover{color:var(--accent)}
+.reserve-extra .fields{margin-top:6px}
 .reserve-summary{width:100%;max-width:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
 .reserve-summary div{display:grid;align-content:start;justify-content:start;padding:9px 10px;background:#111d31;border:1px solid #344964;border-radius:8px}
 .reserve-summary dt{font-size:12px;color:#c0ccdf}

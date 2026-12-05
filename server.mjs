@@ -8,6 +8,8 @@ import { quote, tariffs, zoneLabels, money } from './pricing.mjs';
 const env = process.env;
 const port = Number(env.PORT || 8787);
 const origin = new URL(env.PIXEL_ORIGIN || `http://localhost:${port}`).origin;
+const site = new URL(env.PIXEL_SITE_URL || `${origin}/`);
+const siteOrigins = new Set([origin, site.origin]);
 const pcPlaces = Number(env.PIXEL_PC_PLACES);
 const admins = new Set((env.TELEGRAM_ADMIN_IDS || '').split(',').map(id => id.trim()).filter(id => /^\d+$/.test(id)));
 const chat = env.TELEGRAM_ADMIN_CHAT_ID;
@@ -16,7 +18,7 @@ const shopAuth = 'Basic ' + Buffer.from(`${env.YOOKASSA_SHOP_ID || ''}:${env.YOO
 const sandbox = env.NODE_ENV === 'test';
 const testPayments = sandbox || env.PIXEL_TEST_PAYMENTS === '1';
 const privacyUrl = /^https:\/\//.test(env.PIXEL_PRIVACY_URL || '') ? env.PIXEL_PRIVACY_URL : '';
-const ready = Boolean((origin.startsWith('https://') || sandbox) && Number.isInteger(pcPlaces) && pcPlaces >= 1 && pcPlaces <= 200 &&
+const ready = Boolean(((origin.startsWith('https://') && site.protocol === 'https:') || sandbox) && Number.isInteger(pcPlaces) && pcPlaces >= 1 && pcPlaces <= 200 &&
   admins.size && /^-?\d+$/.test(chat || '') && /^[\w-]{24,256}$/.test(webhookSecret || '') &&
   env.TELEGRAM_BOT_TOKEN && env.YOOKASSA_SHOP_ID && env.YOOKASSA_SECRET_KEY && (privacyUrl || sandbox));
 function serviceUrl(fallback, mock) {
@@ -183,7 +185,7 @@ async function preparePayment(row) {
     const body = {
       amount: { value: (row.deposit / 100).toFixed(2), currency: 'RUB' },
       capture: true,
-      confirmation: { type: 'redirect', return_url: `${origin}/#booking=${row.client_token}` },
+      confirmation: { type: 'redirect', return_url: new URL(`#booking=${row.client_token}`, site).href },
       description: `Предоплата брони PiXEL ${row.id.slice(0,8).toUpperCase()}`,
       metadata: { booking: row.id }
     };
@@ -356,6 +358,7 @@ function publicStatus(row) {
 }
 const assets = /^(?:index\.html|style\.css|booking\.mjs|pricing\.mjs|app\.js|[a-z][a-z0-9-]*\.jpg)$/;
 const types = { html:'text/html; charset=utf-8', css:'text/css; charset=utf-8', js:'text/javascript; charset=utf-8', mjs:'text/javascript; charset=utf-8', jpg:'image/jpeg' };
+const browserRoutes = new Map([['/api/config', 'GET'], ['/api/bookings', 'POST'], ['/api/status', 'POST']]);
 
 const server = createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -371,6 +374,18 @@ const server = createServer(async (req,res) => {
       res.writeHead(200,{ 'Content-Type':types[file.split('.').at(-1)], 'Cache-Control':'no-cache' });
       if (req.method === 'HEAD') res.end(); else createReadStream(asset).pipe(res);
       return;
+    }
+    const browserMethod = browserRoutes.get(path);
+    const requestOrigin = req.headers.origin;
+    const trustedOrigin = siteOrigins.has(requestOrigin);
+    if (browserMethod) {
+      res.setHeader('Vary', 'Origin');
+      if (trustedOrigin) res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+      if (req.method === 'OPTIONS') {
+        if (!trustedOrigin || req.headers['access-control-request-method'] !== browserMethod) stop(403,'Запрос с другого сайта.');
+        res.writeHead(204, { 'Access-Control-Allow-Methods': browserMethod, 'Access-Control-Allow-Headers': 'Content-Type' }).end();
+        return;
+      }
     }
     if (path === '/api/config' && req.method === 'GET') return json(res,200,{ ready,pcPlaces:ready ? pcPlaces : null,privacyUrl,testPayments });
     if (!ready) stop(503,'Онлайн-бронирование пока не подключено.');
@@ -393,7 +408,7 @@ const server = createServer(async (req,res) => {
       return json(res,200,{ ok:true });
     }
     if (path === '/api/bookings' && req.method === 'POST') {
-      if (req.headers.origin !== origin) stop(403,'Запрос с другого сайта.');
+      if (!trustedOrigin) stop(403,'Запрос с другого сайта.');
       limit(req,'booking',10);
       let row = saveBooking(validate(await readJson(req)));
       syncSoon(row.id);
@@ -402,7 +417,7 @@ const server = createServer(async (req,res) => {
       return json(res,201,{ token:row.client_token,...publicStatus(row) });
     }
     if (path === '/api/status' && req.method === 'POST') {
-      if (req.headers.origin !== origin) stop(403,'Запрос с другого сайта.');
+      if (!trustedOrigin) stop(403,'Запрос с другого сайта.');
       limit(req,'status',60);
       const { token } = await readJson(req);
       const row = db.prepare('SELECT * FROM reservations WHERE client_token=?').get(typeof token === 'string' ? token : '');

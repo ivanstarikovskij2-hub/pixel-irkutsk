@@ -5,6 +5,7 @@ const form = document.querySelector('#booking-form');
 const fields = form.elements;
 const feedback = document.querySelector('#feedback');
 const submit = document.querySelector('#booking-submit');
+const placesLabel = document.querySelector('#booking-places');
 const note = document.querySelector('#quote-note');
 const resultPanel = document.querySelector('#booking-result');
 const pay = document.querySelector('#booking-pay');
@@ -48,6 +49,7 @@ function setZone(zone, selectedTariff) {
   const plans = Object.entries(tariffs).filter(([, plan]) => plan.zone === zone);
   fields.tariff.replaceChildren(...plans.map(([id, plan]) => option(plan.name, id)));
   if (plans.some(([id]) => id === selectedTariff)) fields.tariff.value = selectedTariff;
+  placesLabel.hidden = zone === 'ps';
   fields.places.disabled = zone === 'ps';
   fields.places.max = zone === 'ps' ? 1 : config.pcPlaces || 200;
   if (zone === 'ps') fields.places.value = 1;
@@ -58,8 +60,12 @@ function setZone(zone, selectedTariff) {
   refreshQuote();
 }
 
+const configuredApi = document.querySelector('meta[name="pixel-booking-api"]')?.content.trim();
+const apiOrigin = configuredApi && URL.canParse(configuredApi) && configuredApi.startsWith('https://')
+  ? new URL(configuredApi).origin : location.origin;
+
 async function api(endpoint, data) {
-  const response = await fetch('/api/' + endpoint, data ? {
+  const response = await fetch(`${apiOrigin}/api/${endpoint}`, data ? {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
     signal: AbortSignal.timeout(20000)
   } : { cache: 'no-store', signal: AbortSignal.timeout(5000) });
@@ -68,7 +74,7 @@ async function api(endpoint, data) {
   if (!response.ok) throw Error(result.error);
   return result;
 }
-const loadConfig = /^https?:$/.test(location.protocol) && !location.hostname.endsWith('.github.io')
+const loadConfig = /^https?:$/.test(location.protocol) && (apiOrigin !== location.origin || !location.hostname.endsWith('.github.io'))
   ? api('config').then(value => {
       config = value;
       document.querySelector('#booking-consent').hidden = !config.ready;

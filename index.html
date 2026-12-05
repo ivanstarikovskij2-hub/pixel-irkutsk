@@ -7,11 +7,12 @@
 <meta name="description" content="Игровые ПК и PlayStation 5 в Академгородке. Иркутск, Лермонтова, 277. График работы, маршрут и запись.">
 <meta property="og:title" content="PiXEL — компьютерный клуб">
 <meta property="og:description" content="ПК и PS5 в Иркутске, ул. Лермонтова, 277.">
+<meta name="pixel-booking-api" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script src="app.js?v=9" defer></script>
-<script type="module" src="booking.mjs?v=9"></script>
+<script type="module" src="booking.mjs?v=10"></script>
 </head>
 <body>
 <header class="wrap header">
@@ -134,7 +135,7 @@
             <label>Дата<input name="date" type="date" required></label>
             <label>Время по Иркутску<input name="time" type="time" step="900" required value="18:00"></label>
             <label>Длительность<select name="hours"></select></label>
-            <label>Игровых мест<input name="places" type="number" min="1" max="200" value="1" required></label>
+            <label id="booking-places">Игровых мест<input name="places" type="number" min="1" max="200" value="1" required></label>
           </div>
         </fieldset>
         <fieldset class="reserve-group">
@@ -142,9 +143,14 @@
           <div class="fields">
             <label>Имя<input name="name" autocomplete="given-name" minlength="2" maxlength="80" required></label>
             <label>Телефон<input name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="+7 900 000-00-00" required></label>
-            <label>Telegram <span class="optional">необязательно</span><input name="telegram" maxlength="33" placeholder="@username"></label>
-            <label>Комментарий <span class="optional">необязательно</span><textarea name="comment" rows="2" maxlength="500"></textarea></label>
           </div>
+          <details class="reserve-extra">
+            <summary>Добавить Telegram или комментарий</summary>
+            <div class="fields">
+              <label>Telegram<input name="telegram" maxlength="33" placeholder="@username"></label>
+              <label>Комментарий<textarea name="comment" rows="2" maxlength="500"></textarea></label>
+            </div>
+          </details>
           <label hidden>Сайт<input name="website" tabindex="-1" autocomplete="off"></label>
         </fieldset>
         <dl class="reserve-summary" aria-live="polite">
