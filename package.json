@@ -2,12 +2,16 @@
   "name": "pixel-irkutsk",
   "private": true,
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "build:booking": "esbuild booking.mjs --bundle --format=iife --minify --legal-comments=inline --outfile=booking-browser.js"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
     "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

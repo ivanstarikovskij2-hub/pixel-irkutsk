@@ -26,7 +26,7 @@ let key;
 let running = false;
 let timer;
 let checkingToken;
-const isDemo = () => !configuredApi && !config.ready;
+const isDemo = () => location.protocol === 'file:' || (!configuredApi && !config.ready);
 
 const fromForm = () => ({
   ...Object.fromEntries(new FormData(form)),
@@ -160,7 +160,8 @@ function startPolling() {
 }
 function showDemoResult(values, price) {
   const code = newDemoCode(values.tariff, values.hours, price.start);
-  const url = new URL(demoHash + code, location.href).href;
+  const sharePage = location.protocol === 'file:' ? document.querySelector('link[rel="canonical"]').href : location.href;
+  const url = new URL(demoHash + code, sharePage).href;
   const qr = document.querySelector('#demo-booking-qr');
   qr.hidden = true;
   try { qr.src = demoQrImage(url); qr.hidden = false; } catch { qr.removeAttribute('src'); }
@@ -279,7 +280,7 @@ function routeCodeCheck() {
 checkForm.addEventListener('submit', event => { event.preventDefault(); showCodeDetails(checkForm.elements.code.value); });
 checkDialog.querySelector('.close').addEventListener('click', () => checkDialog.close());
 checkDialog.addEventListener('close', () => {
-  if (location.hash === manualCheckHash || location.hash.startsWith(demoHash)) history.replaceState(null, '', location.pathname + location.search);
+  if (location.hash === manualCheckHash || location.hash.startsWith(demoHash)) history.replaceState(null, '', location.href.split('#')[0]);
 });
 window.addEventListener('hashchange', routeCodeCheck);
 routeCodeCheck();

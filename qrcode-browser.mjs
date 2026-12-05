@@ -1,3 +1,4 @@
+/*! QR Code Generator © 2009 Kazuhiko Arase. MIT license in qrcode-LICENSE.txt. */
 //---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
