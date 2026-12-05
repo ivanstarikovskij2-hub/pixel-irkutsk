@@ -235,7 +235,7 @@ body{background:radial-gradient(ellipse at 75% -18%,#132b49 0,transparent 54%),v
 .reserve-summary div:nth-child(2){border-color:var(--accent)}
 .reserve-consent{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:#c7d4e7}
 .reserve-consent input{width:16px;min-height:16px;margin-top:3px}
-#booking-submit{width:100%}
+#booking-submit,#booking-call.button{width:100%}
 #booking-submit:disabled{opacity:.55;cursor:not-allowed}
 .booking-note,#booking-state{color:#c3d1e4}
 #feedback:empty{display:none}

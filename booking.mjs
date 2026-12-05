@@ -5,6 +5,7 @@ const form = document.querySelector('#booking-form');
 const fields = form.elements;
 const feedback = document.querySelector('#feedback');
 const submit = document.querySelector('#booking-submit');
+const call = document.querySelector('#booking-call');
 const placesLabel = document.querySelector('#booking-places');
 const note = document.querySelector('#quote-note');
 const resultPanel = document.querySelector('#booking-result');
@@ -37,7 +38,7 @@ function refreshQuote() {
   const price = quote(values);
   setAmounts('booking', price);
   submit.disabled = running || !config.ready || !price;
-  if (!config.ready) note.textContent = 'Онлайн-бронирование пока недоступно. Уточнить время можно по телефону клуба.';
+  if (!config.ready) note.textContent = 'Онлайн-оплата временно недоступна. Забронировать место можно по телефону клуба.';
   else if (!price) note.textContent = 'Выбери дату и время по графику клуба. Начало сессии — с шагом в 15 минут.';
   else note.textContent = config.testPayments ? 'Тестовый режим. Реальная оплата недоступна.' : 'QR-код появится после предоплаты. Бронь подтверждает администратор клуба.';
 }
@@ -81,6 +82,9 @@ async function api(endpoint, data) {
 const loadConfig = /^https?:$/.test(location.protocol) && (apiOrigin !== location.origin || !location.hostname.endsWith('.github.io'))
   ? api('config').then(value => {
       config = value;
+      submit.hidden = !config.ready;
+      call.classList.toggle('button', !config.ready);
+      call.textContent = config.ready ? 'Позвонить в клуб' : 'Позвонить для брони';
       document.querySelector('#booking-consent').hidden = !config.ready;
       fields.consent.disabled = !config.ready;
       if (config.privacyUrl) {

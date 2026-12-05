@@ -10,9 +10,9 @@
 <meta name="pixel-booking-api" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script src="app.js?v=9" defer></script>
-<script type="module" src="booking.mjs?v=11"></script>
+<script type="module" src="booking.mjs?v=12"></script>
 </head>
 <body>
 <header class="wrap header">
@@ -160,7 +160,7 @@
         </dl>
         <label id="booking-consent" class="reserve-consent" hidden><input name="consent" type="checkbox" required disabled><span>Соглашаюсь на обработку контактных данных для бронирования. <a id="privacy-link" href="#" target="_blank" rel="noopener" hidden>Политика обработки данных</a></span></label>
         <p id="quote-note" class="booking-note"></p>
-        <button id="booking-submit" class="button" type="submit" disabled>Перейти к предоплате</button>
+        <button id="booking-submit" class="button" type="submit" hidden disabled>Перейти к предоплате</button>
       </form>
       <section id="booking-result" hidden>
         <h3 id="booking-number"></h3>
@@ -185,7 +185,7 @@
         <p class="booking-note">Сохрани ссылку на эту страницу, чтобы проверить статус заявки.</p>
       </section>
       <p id="feedback" role="status"></p>
-      <a href="tel:+79149006464">Позвонить в клуб</a>
+      <a id="booking-call" class="button" href="tel:+79149006464">Позвонить для брони</a>
     </div>
   </div>
 </dialog>
