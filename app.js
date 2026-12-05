@@ -1,10 +1,10 @@
 const zones = {
   pc: {
-    tag: 'ПК-ЗОНА', title: 'Игровые ПК', image: 'arena.jpg',
+    tag: 'ПК-ЗОНА', title: 'Игровые ПК', image: 'club-pc.jpg', bookingImage: 'club-book-pc.jpg',
     description: 'Выбери время для соло-сессии или игры с друзьями. Попроси администратора подобрать соседние места для команды.'
   },
   ps: {
-    tag: 'TV-ЗОНА', title: 'PlayStation 5', image: 'console.jpg',
+    tag: 'TV-ЗОНА', title: 'PlayStation 5', image: 'club-ps.jpg', bookingImage: 'club-book-ps.jpg',
     description: 'Запланируй игру на PlayStation 5 с друзьями. Уточни у администратора доступные игры и число геймпадов.'
   }
 };
@@ -35,7 +35,7 @@ let tariffRequest = false;
 
 function updateBookingPhoto() {
   const zone = zones[form.elements.zone.value];
-  document.querySelector('#booking-image').src = zone.image;
+  document.querySelector('#booking-image').src = zone.bookingImage;
   document.querySelector('#booking-zone').textContent = zone.title;
 }
 

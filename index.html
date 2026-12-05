@@ -9,8 +9,8 @@
 <meta property="og:description" content="ПК и PS5 в Иркутске, ул. Лермонтова, 277.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
-<script src="app.js?v=5" defer></script>
+<link rel="stylesheet" href="style.css?v=6">
+<script src="app.js?v=6" defer></script>
 </head>
 <body>
 <header class="wrap header">
@@ -22,18 +22,18 @@
 </header>
 <main id="top" class="wrap">
   <section class="hero" aria-labelledby="main-title">
-    <img class="hero-image" src="arena.jpg" alt="">
+    <img class="hero-image" src="club-hero.jpg" alt="">
     <div class="hero-copy">
       <p class="eyebrow"><span class="dot"></span> ИРКУТСК · АКАДЕМГОРОДОК</p>
       <h1 id="main-title">ТВОЯ<br>ИГРА<span>.</span></h1>
       <p>Компьютерный клуб PiXEL. Игровые ПК и PlayStation 5 на Лермонтова, 277.</p>
       <div class="actions"><button class="button booking">Забронировать</button><a class="button outline" href="#zones">Выбрать зону</a></div>
     </div>
-    <p class="image-label">Иллюстративное фото</p>
+    <a class="image-label" href="https://2gis.ru/irkutsk/gallery/firm/70000001104132094">Фото клуба · 2ГИС</a>
   </section>
   <div class="launch-grid">
     <a class="launch-card" href="#zones"><strong>Игровые зоны</strong><span>Игровые ПК и PlayStation 5</span></a>
-    <a class="launch-card" href="#tariffs"><strong>Тарифы</strong><span>Узнать цену у администратора</span></a>
+    <a class="launch-card" href="#tariffs"><strong>Тарифы</strong><span>ПК от 70 ₽ за час по прайсу</span></a>
     <a class="launch-card" href="#contacts"><strong>Контакты</strong><span>Адрес, график и маршрут</span></a>
   </div>
   <section id="zones" class="section" aria-labelledby="zones-title">
@@ -42,7 +42,7 @@
       <button type="button" class="zone" data-zone="ps" aria-pressed="false">PlayStation 5</button>
     </div></div>
     <div class="zone-card">
-      <div class="zone-photo"><img id="zone-image" src="arena.jpg" alt=""><span class="image-label">Иллюстративное фото</span></div>
+      <div class="zone-photo"><img id="zone-image" src="club-pc.jpg" alt="Игровая зона PiXEL"><a class="image-label" href="https://2gis.ru/irkutsk/gallery/firm/70000001104132094">Фото · 2ГИС</a></div>
       <div class="zone-copy" aria-live="polite">
         <p id="zone-tag" class="eyebrow">ПК-ЗОНА</p>
         <h3 id="zone-title">Игровые ПК</h3>
@@ -53,33 +53,35 @@
   </section>
   <section id="tariffs" class="section">
     <h2>Тарифы</h2>
-    <p class="section-intro">Выбери игровую зону и уточни цену на нужное время.</p>
+    <p class="section-intro">Цены по прайсу в галерее клуба. Перед визитом уточни актуальность у администратора. <a href="https://i9.photo.2gis.com/photo-gallery/3b5f702c-b9e1-4b23-9dcf-4af14ab74655.jpg">Открыть фото прайса</a></p>
     <div class="tariffs">
       <article class="tariff-card">
-        <div class="tariff-photo"><img src="arena.jpg" alt="" loading="lazy"><span class="image-label">Иллюстративное фото</span></div>
+        <div class="tariff-photo"><img src="club-rate-pc.jpg" alt="Клавиатура в клубе PiXEL" loading="lazy"><a class="image-label" href="https://2gis.ru/irkutsk/gallery/firm/70000001104132094">Фото · 2ГИС</a></div>
         <div class="tariff-body">
           <h3>Игровые ПК</h3>
-          <div class="price-line"><strong>73 ₽<span> / час</span></strong><a href="https://2gis.ru/irkutsk/firm/70000001104132094/tab/reviews">По отзыву от 18.04.2026</a></div>
-          <p>Справочная цена из отзыва. Действующий тариф уточняй у клуба.</p>
+          <table class="rate-table"><caption>Почасовая оплата · цена за час</caption><tbody><tr><th scope="row">10:00–12:59</th><td>70 ₽</td></tr><tr><th scope="row">13:00–17:59</th><td>100 ₽</td></tr><tr><th scope="row">18:00–01:00</th><td>120 ₽</td></tr></tbody></table>
+          <p class="rate-note">Время закрытия зависит от дня недели.</p>
+          <table class="rate-table"><caption>Пакеты ПК</caption><tbody><tr><th scope="row">3 часа</th><td>300 ₽</td></tr><tr><th scope="row">5 часов</th><td>450 ₽</td></tr><tr><th scope="row">8 часов</th><td>790 ₽</td></tr><tr><th scope="row">12 часов</th><td>1 000 ₽</td></tr></tbody></table>
+          <p class="rate-note">Пакеты действуют месяц с момента использования.</p>
           <button class="button booking" data-preselect="pc">Уточнить тариф ПК</button>
         </div>
       </article>
       <article class="tariff-card">
-        <div class="tariff-photo"><img src="console.jpg" alt="" loading="lazy"><span class="image-label">Иллюстративное фото</span></div>
+        <div class="tariff-photo"><img src="club-rate-ps.jpg" alt="Интерьер клуба PiXEL" loading="lazy"><a class="image-label" href="https://2gis.ru/irkutsk/gallery/firm/70000001104132094">Фото · 2ГИС</a></div>
         <div class="tariff-body">
           <h3>TV-зона с PS5</h3>
-          <div class="price-line"><strong>Цена по запросу</strong></div>
-          <p>В клубе анонсировали пакеты на 3 и 5 часов. Уточни, доступны ли они сейчас.</p>
+          <table class="rate-table"><caption>Аренда TV-зоны</caption><tbody><tr><th scope="row">1 час</th><td>350 ₽</td></tr><tr><th scope="row">3 часа</th><td>800 ₽</td></tr><tr><th scope="row">5 часов</th><td>1 200 ₽</td></tr></tbody></table>
           <button class="button booking" data-preselect="ps">Уточнить тариф PS5</button>
         </div>
       </article>
     </div>
+    <p class="rate-bonus"><strong>10 минут бесплатно</strong><span>Чтобы доиграть матч в CS2 или Dota 2. Условие указано на прайсе клуба.</span></p>
   </section>
   <section id="contacts" class="section">
     <h2>Как нас найти</h2>
     <div class="contacts contact-layout">
     <div>
-      <figure class="contact-photo"><img src="lounge.jpg" alt="Игровая станция с фиолетовой подсветкой" loading="lazy"><figcaption class="image-label">Иллюстративное фото</figcaption></figure>
+      <figure class="contact-photo"><img src="club-entrance.jpg" alt="Вход в PiXEL со ступенями и вывеской" loading="lazy"><figcaption class="image-label"><a href="https://2gis.ru/irkutsk/gallery/firm/70000001104132094">Вход в клуб · 2ГИС</a></figcaption></figure>
       <p class="address contact-detail"><span class="contact-icon pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>Иркутск, ул. Лермонтова, 277 · 1-й этаж</p>
       <p class="contact-detail"><span class="contact-icon clock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Часы работы</p>
       <dl><div><dt>Понедельник — четверг</dt><dd>10:00–23:00</dd></div><div><dt>Пятница — воскресенье</dt><dd>10:00–01:00</dd></div></dl>
@@ -110,8 +112,8 @@
   <div class="booking-shell">
     <button class="close" type="button" aria-label="Закрыть">×</button>
     <figure class="booking-photo">
-      <img id="booking-image" src="arena.jpg" alt="">
-      <figcaption><strong id="booking-zone">Игровые ПК</strong><small>Иллюстративное фото</small></figcaption>
+      <img id="booking-image" src="club-book-pc.jpg" alt="">
+      <figcaption><strong id="booking-zone">Игровые ПК</strong><small><a href="https://2gis.ru/irkutsk/gallery/firm/70000001104132094">Фото · 2ГИС</a></small></figcaption>
     </figure>
     <div class="booking-content">
     <h2 id="booking-title">Запрос в клуб</h2>

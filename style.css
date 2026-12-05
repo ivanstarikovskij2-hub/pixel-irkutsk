@@ -109,3 +109,19 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
   .booking-photo figcaption{padding:16px}
   .contact-card .contact-link{padding:9px}
 }
+
+#menu-dialog[data-section=tariffs]{--glow:#103e77;--panel-ink:#0c1327;--accent:#8de9fb}
+#tariffs .tariff-card{background:#121c32;border-color:#315480}
+#tariffs .tariff-photo::after{background:linear-gradient(0deg,#10192dc9,transparent 58%)}
+#tariffs .tariff-card:first-child .tariff-photo img{object-position:center 55%}
+.rate-table{width:100%;border-spacing:0 6px;font-variant-numeric:tabular-nums}
+.rate-table caption{text-align:left;color:var(--ink);font-weight:800;margin:8px 0 2px}
+.rate-table th,.rate-table td{background:#1b2b49;padding:9px 13px}
+.rate-table th{text-align:left;font-weight:600;border-radius:7px 0 0 7px}
+.rate-table td{text-align:right;font-size:clamp(16px,2.4vw,25px);font-weight:900;color:#8de9fb;white-space:nowrap;border-radius:0 7px 7px 0}
+.tariff-body .rate-note{color:var(--muted);font-size:13px;margin:0 0 10px}
+.tariff-body .button{margin-top:16px}
+.rate-bonus{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:18px;padding:14px 20px;border:1px solid #335d8c;border-radius:12px;background:#152845}
+.rate-bonus strong{color:#8de9fb;font-size:20px}
+.rate-bonus span{color:var(--muted);font-size:14px}
+.contact-photo img{object-position:center 55%}
