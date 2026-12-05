@@ -1,174 +1,438 @@
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { createReadStream, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { quote, tariffs, zoneLabels, money } from './pricing.mjs';
 
-const db = new DatabaseSync(process.env.PIXEL_DB || fileURLToPath(new URL('pixel.sqlite', import.meta.url)));
+const env = process.env;
+const port = Number(env.PORT || 8787);
+const origin = new URL(env.PIXEL_ORIGIN || `http://localhost:${port}`).origin;
+const pcPlaces = Number(env.PIXEL_PC_PLACES);
+const admins = new Set((env.TELEGRAM_ADMIN_IDS || '').split(',').map(id => id.trim()).filter(id => /^\d+$/.test(id)));
+const chat = env.TELEGRAM_ADMIN_CHAT_ID;
+const webhookSecret = env.TELEGRAM_WEBHOOK_SECRET;
+const shopAuth = 'Basic ' + Buffer.from(`${env.YOOKASSA_SHOP_ID || ''}:${env.YOOKASSA_SECRET_KEY || ''}`).toString('base64');
+const sandbox = env.NODE_ENV === 'test';
+const testPayments = sandbox || env.PIXEL_TEST_PAYMENTS === '1';
+const privacyUrl = /^https:\/\//.test(env.PIXEL_PRIVACY_URL || '') ? env.PIXEL_PRIVACY_URL : '';
+const ready = Boolean((origin.startsWith('https://') || sandbox) && Number.isInteger(pcPlaces) && pcPlaces >= 1 && pcPlaces <= 200 &&
+  admins.size && /^-?\d+$/.test(chat || '') && /^[\w-]{24,256}$/.test(webhookSecret || '') &&
+  env.TELEGRAM_BOT_TOKEN && env.YOOKASSA_SHOP_ID && env.YOOKASSA_SECRET_KEY && (privacyUrl || sandbox));
+function serviceUrl(fallback, mock) {
+  if (!sandbox || !mock) return fallback;
+  const url = new URL(mock);
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw Error('Test provider must be local.');
+  return url.href.replace(/\/$/, '');
+}
+const telegramBase = serviceUrl('https://api.telegram.org', env.TEST_TELEGRAM_BASE);
+const checkoutBase = serviceUrl('https://api.yookassa.ru/v3', env.TEST_PAYMENT_BASE);
+
+const db = new DatabaseSync(env.PIXEL_DB || fileURLToPath(new URL('reservations.sqlite', import.meta.url)));
 db.exec(`
-  PRAGMA foreign_keys=ON;
-  CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER REFERENCES users(id), expires INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), zone TEXT, start INTEGER, minutes INTEGER, players INTEGER, status TEXT);
+  PRAGMA journal_mode = WAL;
+  PRAGMA busy_timeout = 5000;
+  PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS reservations (
+    id TEXT PRIMARY KEY, client_token TEXT UNIQUE NOT NULL, request_key TEXT UNIQUE NOT NULL,
+    fingerprint TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, telegram TEXT NOT NULL,
+    zone TEXT NOT NULL, tariff TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL,
+    hours INTEGER NOT NULL, places INTEGER NOT NULL, comment TEXT NOT NULL,
+    total INTEGER NOT NULL, deposit INTEGER NOT NULL, created INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending', payment_status TEXT NOT NULL DEFAULT 'creating',
+    payment_id TEXT UNIQUE, payment_url TEXT, message_id INTEGER,
+    revision INTEGER NOT NULL DEFAULT 1, delivered INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS assignments (
+    booking TEXT NOT NULL REFERENCES reservations(id), zone TEXT NOT NULL, seat INTEGER NOT NULL,
+    PRIMARY KEY (booking, seat)
+  );
+  CREATE INDEX IF NOT EXISTS assignments_seat ON assignments(zone,seat);
+  CREATE TABLE IF NOT EXISTS edit_prompts (admin TEXT PRIMARY KEY, booking TEXT NOT NULL, message_id INTEGER NOT NULL, expires INTEGER NOT NULL);
 `);
-
-const hash = (password, salt) => scryptSync(password, salt, 64);
-const encode = password => {
-  const salt = randomBytes(16).toString('hex');
-  return salt + ':' + hash(password, salt).toString('hex');
+const getBooking = db.prepare('SELECT * FROM reservations WHERE id=?');
+const formatDate = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Irkutsk', dateStyle: 'medium', timeStyle: 'short' });
+const statusLabels = { pending: 'Ждёт подтверждения', confirmed: 'Подтверждена', cancelled: 'Отменена' };
+const paymentLabels = { creating: 'Готовится', pending: 'Ожидает оплаты', paid: 'Оплачена', cancelled: 'Платёж отменён', refund_due: 'Оплачена, требуется возврат' };
+const pretty = kopeks => money.format(kopeks / 100);
+const minor = amount => {
+  const match = /^(\d+)\.(\d{2})$/.exec(amount || '');
+  return match ? Number(match[1]) * 100 + Number(match[2]) : NaN;
 };
-const usernamePattern = /^[a-z0-9._-]{3,32}$/;
-const validPassword = value => typeof value === 'string' && value.length >= 10 && value.length <= 128;
-if (process.env.PIXEL_ADMIN_NAME || process.env.PIXEL_ADMIN_PASSWORD) {
-  const name = process.env.PIXEL_ADMIN_NAME?.toLowerCase();
-  const password = process.env.PIXEL_ADMIN_PASSWORD;
-  if (!usernamePattern.test(name || '') || !validPassword(password)) throw Error('Invalid admin credentials');
-  const existing = db.prepare('SELECT role FROM users WHERE name=?').get(name);
-  if (!existing) db.prepare("INSERT INTO users(name,password,role) VALUES(?,?,'admin')").run(name, encode(password));
-  else if (existing.role !== 'admin') throw Error('Admin name is already in use');
+
+class RequestError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+const stop = (status, message) => { throw new RequestError(status, message); };
+function transaction(run) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const result = run(); db.exec('COMMIT'); return result; }
+  catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
-const guestHash = encode(randomBytes(24).toString('hex'));
-const sessionTTL = 7 * 86400;
-const tokenHash = token => createHash('sha256').update(token).digest('hex');
-const cookie = (value, age) => `pixel_session=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${process.env.PIXEL_SECURE === '1' ? '; Secure' : ''}`;
-function currentUser(req) {
-  const token = req.headers.cookie?.match(/(?:^|; )pixel_session=([a-f0-9]{64})(?:;|$)/)?.[1];
-  if (!token) return {};
-  const digest = tokenHash(token);
-  const user = db.prepare('SELECT users.id,name,role FROM sessions JOIN users ON user_id=users.id WHERE token=? AND expires>?').get(digest, Date.now());
-  return { user, digest };
+function seatsFor({ id, zone, places, start, end }) {
+  const max = zone === 'ps' ? 1 : pcPlaces;
+  const occupied = db.prepare(`
+    SELECT DISTINCT seat FROM assignments JOIN reservations ON assignments.booking=reservations.id
+    WHERE assignments.zone=? AND id<>? AND status<>'cancelled' AND start<? AND end>?
+  `).all(zone, id, end, start);
+  const taken = new Set(occupied.map(row => row.seat));
+  const seats = Array.from({ length: max }, (_, i) => i + 1).filter(seat => !taken.has(seat)).slice(0, places);
+  if (seats.length < places) stop(409, 'На это время недостаточно свободных мест. Выбери другое время.');
+  return seats;
 }
-
-const allowedFiles = /^(?:index\.html|style\.css|app\.js|account\.js|[a-z][a-z0-9-]*\.jpg)$/;
-const types = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', jpg: 'image/jpeg' };
-function send(res, status, value) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(value));
+function addSeats(id, zone, seats) {
+  const insert = db.prepare('INSERT INTO assignments(booking,zone,seat) VALUES(?,?,?)');
+  for (const seat of seats) insert.run(id, zone, seat);
 }
-function failure(res, status, error) { send(res, status, { error }); }
-async function readJson(req) {
-  if (!req.headers['content-type']?.startsWith('application/json')) throw Error('Неверный формат запроса.');
-  let body = '';
-  for await (const chunk of req) {
-    body += chunk;
-    if (body.length > 4096) throw Error('Запрос слишком большой.');
-  }
-  return JSON.parse(body);
+function inputText(value, max) {
+  return typeof value === 'string' ? value.trim().replace(/[\x00-\x09\x0B-\x1F\x7F]/g, '').slice(0, max) : '';
 }
-
-const attempts = new Map();
-function limitAuth(req) {
+function validate(data) {
+  if (!data || typeof data !== 'object' || data.website || data.consent !== true) stop(400, 'Подтверди согласие на обработку контактных данных.');
+  const name = inputText(data.name, 80).replace(/\s+/g,' ');
+  const phone = inputText(data.phone, 32).replace(/[^\d+]/g,'');
+  const telegram = inputText(data.telegram, 40).replace(/^@/,'');
+  const comment = inputText(data.comment, 500);
+  if (name.length < 2 || !/^\+?\d{10,15}$/.test(phone) || (telegram && !/^[a-zA-Z0-9_]{5,32}$/.test(telegram))) stop(400, 'Проверь имя, номер телефона и имя пользователя Telegram.');
+  const key = inputText(data.key, 40);
+  if (!/^[\da-f-]{36}$/.test(key)) stop(400, 'Обнови страницу и попробуй снова.');
+  const { zone, tariff, date, time } = data;
+  return { key, name, phone, telegram, comment, zone, tariff, date, time, hours: Number(data.hours), places: Number(data.places) };
+}
+function validateTime(input) {
+  const result = quote(input);
   const now = Date.now();
-  for (const [key, state] of attempts) if (state.until < now) attempts.delete(key);
-  const key = req.socket.remoteAddress;
-  const state = attempts.get(key) || { count: 0, until: now + 60_000 };
-  attempts.set(key, state);
-  return ++state.count > 16;
+  if (!result || result.start < now + 15 * 60000 || result.start > now + 30 * 86400000) stop(400, 'Выбери время в пределах графика клуба, минимум за 15 минут и не более чем на 30 дней вперёд.');
+  return result;
+}
+function saveBooking(input) {
+  const { key, name, phone, telegram, comment, zone, tariff, hours, places } = input;
+  const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+  return transaction(() => {
+    const existing = db.prepare('SELECT * FROM reservations WHERE request_key=?').get(key);
+    if (existing) {
+      if (existing.fingerprint !== fingerprint) stop(409, 'Данные заявки изменились. Подготовь новую заявку.');
+      return existing;
+    }
+    const price = validateTime(input);
+    const open = db.prepare("SELECT count(*) AS n FROM reservations WHERE phone=? AND end>? AND status='pending'").get(phone, Date.now()).n;
+    if (open >= 3) stop(429, 'На этот номер уже есть три необработанные заявки.');
+    const id = randomUUID();
+    const token = randomBytes(24).toString('hex');
+    const seats = seatsFor({ id, zone, places, ...price });
+    db.prepare(`
+      INSERT INTO reservations(id,client_token,request_key,fingerprint,name,phone,telegram,comment,zone,tariff,hours,places,start,end,total,deposit,created)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).run(id,token,key,fingerprint,name,phone,telegram,comment,zone,tariff,hours,places,price.start,price.end,price.total,price.deposit,Date.now());
+    addSeats(id,zone,seats);
+    return getBooking.get(id);
+  });
 }
 
-function bookingInput(data) {
-  const { zone, date, time } = data;
-  const players = Number(data.players);
-  const minutes = Number(data.minutes);
-  if (!['pc', 'ps'].includes(zone) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time) ||
-      !Number.isInteger(players) || players < 1 || players > 30 || ![60, 120, 180, 300].includes(minutes)) return;
-  const start = Date.parse(`${date}T${time}:00+08:00`);
-  if (!Number.isFinite(start) || start < Date.now() || start > Date.now() + 90 * 86400000) return;
-  const local = new Date(start + 8 * 3600000);
-  if (local.toISOString().slice(0, 16) !== `${date}T${time}`) return;
-  const day = local.getUTCDay();
-  const hourMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const late = day === 0 || day >= 5;
-  const yesterdayLate = day === 0 || day === 1 || day === 6;
-  if (hourMinute < 60 && yesterdayLate && hourMinute + minutes <= 60) return { zone, players, minutes, start };
-  if (hourMinute < 600 || hourMinute + minutes > (late ? 1500 : 1380)) return;
-  return { zone, players, minutes, start };
+async function external(url, options) {
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
+  const result = await response.json();
+  if (!response.ok) throw new RequestError(502, 'Внешний сервис временно недоступен.');
+  return result;
+}
+async function tg(method, body) {
+  const result = await external(`${telegramBase}/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  if (!result.ok) throw new RequestError(502, 'Telegram не принял запрос.');
+  return result.result;
+}
+function payment(method, id = '', body, key) {
+  const headers = { Authorization: shopAuth, 'Content-Type': 'application/json' };
+  if (key) headers['Idempotence-Key'] = key;
+  return external(checkoutBase + '/payments' + (id ? '/' + encodeURIComponent(id) : ''), { method, headers, body: body && JSON.stringify(body) });
+}
+function inspectPayment(row, value) {
+  if (!value?.id || value.metadata?.booking !== row.id || value.amount?.currency !== 'RUB' || minor(value.amount.value) !== row.deposit ||
+      (row.payment_id && row.payment_id !== value.id) || Boolean(value.test) !== testPayments) {
+    stop(502, 'Провайдер вернул платёж с несовпадающими данными.');
+  }
+}
+function applyPayment(id, value) {
+  return transaction(() => {
+    const row = getBooking.get(id);
+    inspectPayment(row, value);
+    let status = row.status;
+    let pay = row.payment_status;
+    if (value.status === 'succeeded' && value.paid === true) pay = status === 'cancelled' ? 'refund_due' : 'paid';
+    else if (value.status === 'canceled' && !['paid','refund_due'].includes(pay)) {
+      pay = 'cancelled';
+      status = 'cancelled';
+    } else if (value.status === 'pending' && pay === 'creating') pay = 'pending';
+    let url = row.payment_url;
+    if (value.confirmation?.confirmation_url && /^https:\/\//.test(value.confirmation.confirmation_url)) url = value.confirmation.confirmation_url;
+    if (row.payment_id !== value.id || row.payment_status !== pay || row.status !== status || row.payment_url !== url) {
+      db.prepare('UPDATE reservations SET payment_id=?,payment_url=?,payment_status=?,status=?,revision=revision+1 WHERE id=?').run(value.id,url,pay,status,id);
+    }
+    return getBooking.get(id);
+  });
 }
 
-createServer(async (req, res) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  const path = new URL(req.url, 'http://localhost').pathname;
-  if (!path.startsWith('/api/')) {
-    const file = path === '/' ? 'index.html' : path.slice(1);
-    if (!allowedFiles.test(file) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
-    const asset = new URL(file, import.meta.url);
-    try { statSync(asset); } catch { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'Content-Type': types[file.split('.').at(-1)], 'Cache-Control': 'no-cache' });
-    if (req.method === 'HEAD') res.end(); else createReadStream(asset).pipe(res);
+const creating = new Map();
+async function preparePayment(row) {
+  if (row.payment_id || row.status === 'cancelled') return row;
+  if (creating.has(row.id)) return creating.get(row.id);
+  if (Date.now() - row.created > 20 * 3600000 || row.start <= Date.now()) return row;
+  const request = (async () => {
+    const body = {
+      amount: { value: (row.deposit / 100).toFixed(2), currency: 'RUB' },
+      capture: true,
+      confirmation: { type: 'redirect', return_url: `${origin}/#booking=${row.client_token}` },
+      description: `Предоплата брони PiXEL ${row.id.slice(0,8).toUpperCase()}`,
+      metadata: { booking: row.id }
+    };
+    if (env.YOOKASSA_VAT_CODE) {
+      body.receipt = { customer: { phone: row.phone.replace(/^\+/, '') }, items: [{
+        description: body.description, quantity: '1.00', amount: body.amount, vat_code: Number(env.YOOKASSA_VAT_CODE),
+        payment_mode: 'prepayment', payment_subject: 'service'
+      }] };
+    }
+    const result = await payment('POST', '', body, row.id);
+    return applyPayment(row.id, result);
+  })();
+  creating.set(row.id, request);
+  try { return await request; } finally { creating.delete(row.id); }
+}
+async function refreshPayment(row) {
+  if (!row.payment_id) return ready ? preparePayment(row) : row;
+  return applyPayment(row.id, await payment('GET', row.payment_id));
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' })[char]);
+}
+function bookingMessage(row) {
+  const seats = db.prepare('SELECT seat FROM assignments WHERE booking=? ORDER BY seat').all(row.id).map(item => item.seat);
+  const telegram = row.telegram ? '@' + row.telegram : '—';
+  return [
+    `🎮 <b>PiXEL · Бронь ${row.id.slice(0,8).toUpperCase()}</b>`,
+    `📌 <b>${statusLabels[row.status]}</b> · 💳 ${paymentLabels[row.payment_status]}`,
+    '', `👤 ${escapeHtml(row.name)}`, `📞 ${escapeHtml(row.phone)} · ${telegram}`,
+    `🖥 ${zoneLabels[row.zone]} · ${tariffs[row.tariff].name}`,
+    `🗓 ${formatDate.format(row.start)} · ${row.hours} ч · Иркутск`,
+    `🎟 Мест: ${row.places} · № ${seats.join(', ')}`,
+    '', `💵 Стоимость: <b>${pretty(row.total)}</b>`,
+    `Предоплата: <b>${pretty(row.deposit)}</b> · остаток: ${pretty(row.total-row.deposit)}`,
+    `💬 ${escapeHtml(row.comment || 'Без комментария')}`,
+    testPayments ? 'Тестовый режим оплаты' : ''
+  ].join('\n').trimEnd();
+}
+function keyboard(row) {
+  const callback = (text, action) => ({ text, callback_data: `${action}:${row.id}` });
+  const contact = row.telegram ? { text:'💬 Связаться с клиентом', url:`https://t.me/${row.telegram}` } : callback('💬 Телефон клиента','contact');
+  return { inline_keyboard: [
+    ...(row.status === 'cancelled' ? [] : [[callback('✅ Подтвердить','confirm'), callback('✏️ Редактировать','edit')],[callback('❌ Отменить','cancel')]]),
+    [contact, callback('💳 Проверить оплату','payment')]
+  ] };
+}
+
+const delivering = new Map();
+async function deliver(id) {
+  if (delivering.has(id)) return delivering.get(id);
+  const task = (async () => {
+    const row = getBooking.get(id);
+    if (!row || row.revision === row.delivered) return;
+    const body = { chat_id: chat, text: bookingMessage(row), parse_mode: 'HTML', reply_markup: keyboard(row) };
+    if (row.message_id) {
+      await tg('editMessageText', { ...body, message_id: row.message_id });
+      db.prepare('UPDATE reservations SET delivered=? WHERE id=?').run(row.revision,id);
+    } else {
+      const result = await tg('sendMessage',body);
+      db.prepare('UPDATE reservations SET message_id=?, delivered=? WHERE id=?').run(result.message_id,row.revision,id);
+    }
+  })();
+  delivering.set(id,task);
+  try { await task; } finally { delivering.delete(id); }
+}
+function syncSoon(id) { void deliver(id).catch(() => {}); }
+async function telegramUpdate(update) {
+  const callback = update.callback_query;
+  const message = update.message;
+  const from = String((callback || message)?.from?.id || '');
+  if (!admins.has(from) || String((callback?.message || message)?.chat?.id) !== chat) {
+    if (callback) await tg('answerCallbackQuery',{ callback_query_id: callback.id, text:'Доступ закрыт.' });
     return;
   }
-
+  if (message) {
+    const prompt = db.prepare('SELECT * FROM edit_prompts WHERE admin=? AND expires>?').get(from,Date.now());
+    if (!prompt || prompt.message_id !== message.reply_to_message?.message_id) return;
+    const move = /^(\d{4}-\d{2}-\d{2})[ \t]+(\d{2}:\d{2})(?:\s*\|\s*([\s\S]{1,500}))?$/.exec((message.text || '').trim());
+    try {
+      if (!move) stop(400,'Ответь на исходное сообщение в формате: ГГГГ-ММ-ДД ЧЧ:ММ | комментарий (необязательно).');
+      transaction(() => {
+        const row = getBooking.get(prompt.booking);
+        if (!row || row.status === 'cancelled') stop(409, 'Бронь недоступна для изменения.');
+        const price = validateTime({ ...row, date: move[1], time: move[2] });
+        if (row.total !== price.total) stop(400,'Новая дата меняет цену. Оформи новую бронь по соответствующему тарифу.');
+        const seats = seatsFor({ ...row, ...price });
+        const comment = move[3] ? inputText(move[3],500) : row.comment;
+        db.prepare('UPDATE reservations SET start=?,end=?,comment=?,revision=revision+1 WHERE id=?').run(price.start,price.end,comment,row.id);
+        db.prepare('DELETE FROM assignments WHERE booking=?').run(row.id);
+        addSeats(row.id,row.zone,seats);
+        db.prepare('DELETE FROM edit_prompts WHERE admin=?').run(from);
+      });
+      syncSoon(prompt.booking);
+      await tg('sendMessage',{ chat_id:chat, text:'Дата и время изменены.' });
+    } catch (error) {
+      await tg('sendMessage',{ chat_id:chat, text:error instanceof RequestError ? error.message : 'Изменение не выполнено.' });
+    }
+    return;
+  }
+  if (!callback) return;
+  const [action,id] = String(callback.data || '').split(':');
+  let row = getBooking.get(id || '');
+  let response = 'Действие недоступно.';
   try {
-    const { user, digest } = currentUser(req);
-    if (req.method !== 'GET' && req.headers.origin) {
-      const expected = process.env.PIXEL_ORIGIN || `http://${req.headers.host}`;
-      if (req.headers.origin !== expected) return failure(res, 403, 'Запрос с другого сайта.');
+    if (!row) stop(404, 'Бронь не найдена.');
+    if (action === 'contact') response = row.phone;
+    if (action === 'payment') {
+      row = await refreshPayment(row);
+      response = paymentLabels[row.payment_status];
     }
-    if (path === '/api/session' && req.method === 'GET') return send(res, 200, { user: user || null });
+    if (action === 'edit' && row.status !== 'cancelled') {
+      const prompt = await tg('sendMessage',{
+        chat_id:chat, text:`Перенос брони ${id.slice(0,8).toUpperCase()}\nОтветь на это сообщение: ГГГГ-ММ-ДД ЧЧ:ММ | комментарий (необязательно).\nВремя иркутское. Цена при переносе должна остаться прежней.`,
+        reply_markup:{ force_reply:true, input_field_placeholder:'ГГГГ-ММ-ДД ЧЧ:ММ' }
+      });
+      db.prepare('REPLACE INTO edit_prompts VALUES(?,?,?,?)').run(from,id,prompt.message_id,Date.now()+10*60000);
+      response = 'Ответь на сообщение бота с новым временем.';
+    }
+    if (action === 'confirm') {
+      const result = db.prepare("UPDATE reservations SET status='confirmed',revision=revision+1 WHERE id=? AND status='pending' AND payment_status='paid' AND start>?").run(id,Date.now());
+      response = result.changes ? 'Бронь подтверждена.' : 'Подтверждение доступно для будущей брони с оплаченной предоплатой.';
+    }
+    if (action === 'cancel') {
+      const result = db.prepare("UPDATE reservations SET status='cancelled',payment_status=CASE WHEN payment_status='paid' THEN 'refund_due' ELSE payment_status END,revision=revision+1 WHERE id=? AND status<>'cancelled'").run(id);
+      response = result.changes ? 'Бронь отменена. Для оплаченной брони проверь возврат.' : 'Бронь уже отменена.';
+    }
+  } catch (error) { response = error instanceof RequestError ? error.message : 'Действие не выполнено.'; }
+  if (row) syncSoon(row.id);
+  await tg('answerCallbackQuery',{ callback_query_id:callback.id, text:response });
+}
 
-    if (['/api/register','/api/login'].includes(path) && req.method === 'POST') {
-      if (limitAuth(req)) return failure(res, 429, 'Слишком много попыток. Попробуй через минуту.');
-      const data = await readJson(req);
-      const name = typeof data.username === 'string' ? data.username.trim().toLowerCase() : '';
-      const { password } = data;
-      if (!usernamePattern.test(name) || !validPassword(password)) return failure(res, 400, 'Логин: 3–32 латинские буквы, цифры, точка, дефис или подчёркивание. Пароль: от 10 символов.');
-      let account = db.prepare('SELECT * FROM users WHERE name=?').get(name);
-      if (path === '/api/register') {
-        if (account) return failure(res, 409, 'Такой логин уже занят.');
-        const created = db.prepare("INSERT INTO users(name,password,role) VALUES(?,?,'user')").run(name, encode(password));
-        account = { id: Number(created.lastInsertRowid) };
-      } else {
-        const [salt, stored] = (account?.password || guestHash).split(':');
-        if (!timingSafeEqual(hash(password, salt), Buffer.from(stored, 'hex')) || !account) return failure(res, 401, 'Неверный логин или пароль.');
+const limits = new Map();
+function limit(req, group, max) {
+  const now = Date.now();
+  for (const [key,value] of limits) if (value.until < now) limits.delete(key);
+  const ip = req.socket.remoteAddress;
+  const key = `${group}:${ip}`;
+  const count = limits.get(key) || { value: 0, until: now + 60000 };
+  limits.set(key,count);
+  if (++count.value > max) stop(429,'Слишком много запросов. Попробуй через минуту.');
+}
+async function readJson(req) {
+  if (!req.headers['content-type']?.startsWith('application/json')) stop(415,'Неверный формат запроса.');
+  let count = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    count += chunk.length;
+    if (count > 16000) stop(413,'Запрос слишком большой.');
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { stop(400,'Неверный формат запроса.'); }
+}
+function json(res, code, payload) {
+  res.writeHead(code,{ 'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store' }).end(JSON.stringify(payload));
+}
+function secretMatches(value, expected) {
+  if (!expected || typeof value !== 'string') return false;
+  const a = Buffer.from(value);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a,b);
+}
+function publicStatus(row) {
+  return {
+    number: row.id.slice(0,8).toUpperCase(), status: statusLabels[row.status], payment: paymentLabels[row.payment_status],
+    paid: row.payment_status === 'paid', total: row.total, deposit: row.deposit, balance: row.total-row.deposit,
+    notified: Boolean(row.message_id), paymentUrl: row.status !== 'cancelled' && row.start > Date.now() && row.payment_status === 'pending' ? row.payment_url : null
+  };
+}
+const assets = /^(?:index\.html|style\.css|booking\.mjs|pricing\.mjs|app\.js|[a-z][a-z0-9-]*\.jpg)$/;
+const types = { html:'text/html; charset=utf-8', css:'text/css; charset=utf-8', js:'text/javascript; charset=utf-8', mjs:'text/javascript; charset=utf-8', jpg:'image/jpeg' };
+
+const server = createServer(async (req,res) => {
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Referrer-Policy','no-referrer');
+  try {
+    const url = new URL(req.url,'http://localhost');
+    const path = url.pathname;
+    if (!path.startsWith('/api/')) {
+      const file = path === '/' ? 'index.html' : path.slice(1);
+      if (!assets.test(file) || !['GET','HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
+      const asset = new URL(file,import.meta.url);
+      try { statSync(asset); } catch { res.writeHead(404).end(); return; }
+      res.writeHead(200,{ 'Content-Type':types[file.split('.').at(-1)], 'Cache-Control':'no-cache' });
+      if (req.method === 'HEAD') res.end(); else createReadStream(asset).pipe(res);
+      return;
+    }
+    if (path === '/api/config' && req.method === 'GET') return json(res,200,{ ready,pcPlaces:ready ? pcPlaces : null,privacyUrl,testPayments });
+    if (!ready) stop(503,'Онлайн-бронирование пока не подключено.');
+    if (path === '/api/telegram' && req.method === 'POST') {
+      if (!secretMatches(req.headers['x-telegram-bot-api-secret-token'],webhookSecret)) stop(403,'Доступ закрыт.');
+      await telegramUpdate(await readJson(req));
+      return json(res,200,{ ok:true });
+    }
+    if (path === '/api/payment' && req.method === 'POST') {
+      limit(req,'hook',180);
+      const event = await readJson(req);
+      const object = event?.object;
+      if (!/^[\da-f-]{36}$/.test(object?.id || '')) stop(400,'Неизвестный платёж.');
+      const row = db.prepare('SELECT * FROM reservations WHERE payment_id=?').get(object.id) || getBooking.get(object.metadata?.booking || '');
+      if (row) {
+        const value = await payment('GET',object.id);
+        applyPayment(row.id,value);
+        syncSoon(row.id);
       }
-      if (digest) db.prepare('DELETE FROM sessions WHERE token=?').run(digest);
-      db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
-      const token = randomBytes(32).toString('hex');
-      db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(tokenHash(token), account.id, Date.now() + sessionTTL * 1000);
-      res.setHeader('Set-Cookie', cookie(token, sessionTTL));
-      return send(res, 200, { ok: true });
-    }
-
-    if (!user) return failure(res, 401, 'Войди или зарегистрируйся.');
-    if (path === '/api/logout' && req.method === 'POST') {
-      db.prepare('DELETE FROM sessions WHERE token=?').run(digest);
-      res.setHeader('Set-Cookie', cookie('', 0));
-      return send(res, 200, { ok: true });
-    }
-    if (path === '/api/bookings' && req.method === 'GET') {
-      const fields = 'SELECT bookings.id, name, zone, start, minutes, players, status FROM bookings JOIN users ON user_id=users.id';
-      const rows = user.role === 'admin'
-        ? db.prepare(fields + " ORDER BY status='pending' DESC,start DESC LIMIT 200").all()
-        : db.prepare(fields + ' WHERE user_id=? ORDER BY start DESC LIMIT 100').all(user.id);
-      return send(res, 200, { rows });
+      return json(res,200,{ ok:true });
     }
     if (path === '/api/bookings' && req.method === 'POST') {
-      const booking = bookingInput(await readJson(req));
-      if (!booking) return failure(res, 400, 'Выбери будущую дату и время в пределах графика клуба.');
-      const { zone, start, minutes, players } = booking;
-      if (db.prepare("SELECT id FROM bookings WHERE user_id=? AND zone=? AND start=? AND status IN ('pending','confirmed')").get(user.id,zone,start)) return failure(res,409,'Заявка на это время уже есть.');
-      const row = db.prepare("INSERT INTO bookings(user_id,zone,start,minutes,players,status) VALUES(?,?,?,?,?,'pending')").run(user.id,zone,start,minutes,players);
-      return send(res, 201, { id: Number(row.lastInsertRowid) });
+      if (req.headers.origin !== origin) stop(403,'Запрос с другого сайта.');
+      limit(req,'booking',10);
+      let row = saveBooking(validate(await readJson(req)));
+      syncSoon(row.id);
+      try { row = await preparePayment(row); } catch { row = getBooking.get(row.id); }
+      syncSoon(row.id);
+      return json(res,201,{ token:row.client_token,...publicStatus(row) });
     }
-    if (path === '/api/decision' && req.method === 'POST') {
-      if (user.role !== 'admin') return failure(res, 403, 'Нужны права администратора.');
-      const { id, status } = await readJson(req);
-      if (!Number.isInteger(id) || !['confirmed','declined'].includes(status)) return failure(res,400,'Неверный статус заявки.');
-      const row = db.prepare("SELECT * FROM bookings WHERE id=? AND status='pending'").get(id);
-      if (!row) return failure(res,409,'Заявка уже обработана.');
-      if (status === 'confirmed' && row.start < Date.now()) return failure(res,409,'Время заявки уже прошло.');
-      if (status === 'confirmed' && row.zone === 'ps' && db.prepare("SELECT id FROM bookings WHERE zone='ps' AND status='confirmed' AND start<? AND start+minutes*60000>?").get(row.start+row.minutes*60000,row.start)) return failure(res,409,'TV-зона уже забронирована на это время.');
-      db.prepare('UPDATE bookings SET status=? WHERE id=?').run(status,id);
-      return send(res,200,{ ok:true });
+    if (path === '/api/status' && req.method === 'POST') {
+      if (req.headers.origin !== origin) stop(403,'Запрос с другого сайта.');
+      limit(req,'status',60);
+      const { token } = await readJson(req);
+      const row = db.prepare('SELECT * FROM reservations WHERE client_token=?').get(typeof token === 'string' ? token : '');
+      if (!row) stop(404,'Заявка не найдена.');
+      return json(res,200,publicStatus(row));
     }
-    return failure(res,404,'Раздел не найден.');
+    stop(404,'Раздел не найден.');
   } catch (error) {
-    if (error instanceof SyntaxError || error.message.startsWith('Неверный формат') || error.message.startsWith('Запрос слишком')) return failure(res,400,'Неверный формат запроса.');
-    console.error(error.message);
-    return failure(res,500,'Сервис временно недоступен.');
+    if (!(error instanceof RequestError)) console.error('[PiXEL] Internal request error');
+    if (!res.headersSent) json(res,error.status || 500,{ error:error instanceof RequestError ? error.message : 'Сервис временно недоступен.' });
   }
-}).listen(Number(process.env.PORT || 8787), process.env.PIXEL_HOST || '127.0.0.1', () => {
-  console.log(`PiXEL: http://localhost:${process.env.PORT || 8787}`);
+});
+server.requestTimeout = 15000;
+
+let busy = false;
+if (ready) setInterval(async () => {
+  if (busy) return;
+  busy = true;
+  try {
+    const rows = db.prepare("SELECT id FROM reservations WHERE delivered<>revision LIMIT 20").all();
+    const payments = db.prepare(`
+      SELECT * FROM reservations WHERE (payment_status IN ('creating','pending') AND status<>'cancelled' AND start>?)
+      OR (status='cancelled' AND payment_status IN ('creating','pending') AND payment_id IS NOT NULL AND created>?)
+      ORDER BY created LIMIT 20
+    `).all(Date.now(),Date.now()-3*86400000);
+    await Promise.allSettled([...rows.map(row=>deliver(row.id)),...payments.map(row=>refreshPayment(row))]);
+  } finally { busy = false; }
+}, 7000).unref();
+
+server.listen(port,env.PIXEL_HOST || '127.0.0.1',() => {
+  console.log(`PiXEL · port ${port} · booking ${ready ? 'enabled' : 'awaiting configuration'}`);
 });
 

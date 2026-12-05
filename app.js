@@ -1,6 +1,6 @@
 const zones = {
   pc: {
-    tag: 'ПК-ЗОНА', title: 'Игровые ПК', image: 'night-pc.jpg', bookingImage: 'night-book.jpg',
+    tag: 'ПК-ЗОНА', title: 'Игровые ПК', image: 'club-pc.jpg', bookingImage: 'night-book.jpg',
     description: 'Выбери время для соло-сессии или игры с друзьями. Попроси администратора подобрать соседние места для команды.'
   },
   ps: {
@@ -28,84 +28,6 @@ function selectZone(id) {
 for (const button of zoneButtons) {
   button.addEventListener('click', () => selectZone(button.dataset.zone));
 }
-
-const dialog = document.querySelector('#booking-dialog');
-const form = document.querySelector('#booking-form');
-const request = document.querySelector('#request');
-const message = document.querySelector('#message');
-const feedback = document.querySelector('#feedback');
-const irkutskDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Irkutsk' });
-let tariffRequest = false;
-
-function updateBookingPhoto() {
-  const zone = zones[form.elements.zone.value];
-  document.querySelector('#booking-image').src = zone.bookingImage;
-  document.querySelector('#booking-photo-source').hidden = form.elements.zone.value === 'ps';
-  document.querySelector('#booking-device-caption').hidden = form.elements.zone.value !== 'ps';
-  document.querySelector('#booking-zone').textContent = zone.title;
-}
-
-form.elements.zone.addEventListener('change', updateBookingPhoto);
-
-for (const button of document.querySelectorAll('.booking')) {
-  button.addEventListener('click', () => {
-    tariffRequest = Boolean(button.dataset.preselect);
-    document.querySelector('#booking-title').textContent = tariffRequest ? 'Уточнить тариф' : 'Запрос на бронь';
-    form.elements.zone.value = button.dataset.preselect ?? activeZone;
-    updateBookingPhoto();
-    const today = irkutskDate.format(new Date());
-    form.elements.date.min = today;
-    if (form.elements.date.value < today) form.elements.date.value = today;
-    request.hidden = true;
-    form.hidden = false;
-    dialog.dataset.mode = tariffRequest ? 'tariff' : 'booking';
-    form.querySelector('button[type=submit]').textContent = window.pixelAccount?.available && !tariffRequest ? 'Отправить заявку' : 'Подготовить сообщение';
-    feedback.textContent = '';
-    dialog.showModal();
-  });
-}
-
-document.querySelector('.close').addEventListener('click', () => dialog.close());
-form.addEventListener('input', () => {
-  request.hidden = true;
-  feedback.textContent = '';
-});
-form.addEventListener('submit', event => {
-  event.preventDefault();
-  if (window.pixelAccount?.available && !tariffRequest) {
-    window.pixelAccount.reserve(form, feedback);
-    return;
-  }
-  const data = new FormData(form);
-  const [year, month, day] = data.get('date').split('-');
-  const question = tariffRequest ? 'Подскажите, пожалуйста, стоимость и наличие мест.' : 'Есть свободные места и сколько это будет стоить?';
-  message.value = `Здравствуйте! Интересует ${zones[data.get('zone')].title}, ${day}.${month}.${year} в ${data.get('time')}, ${data.get('players')} чел., на ${data.get('duration')}. ${question}`;
-  request.hidden = false;
-  form.hidden = true;
-  dialog.dataset.mode = 'message';
-  document.querySelector('#booking-title').textContent = 'Сообщение для клуба';
-  feedback.textContent = 'Скопируй текст и отправь его администратору.';
-  reveal(request);
-  message.focus();
-});
-document.querySelector('#edit-request').addEventListener('click', () => {
-  request.hidden = true;
-  form.hidden = false;
-  feedback.textContent = '';
-  dialog.dataset.mode = tariffRequest ? 'tariff' : 'booking';
-  document.querySelector('#booking-title').textContent = tariffRequest ? 'Уточнить тариф' : 'Запрос на бронь';
-  reveal(form);
-  form.elements.zone.focus();
-});
-document.querySelector('#copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(message.value);
-    feedback.textContent = 'Сообщение скопировано.';
-  } catch {
-    message.select();
-    feedback.textContent = 'Текст выделен. Скопируй его через меню устройства.';
-  }
-});
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const menu = document.querySelector('#menu-dialog');
@@ -183,5 +105,6 @@ for (const link of document.querySelectorAll('.contact-action')) {
   });
 }
 actionDialog.querySelector('.close').addEventListener('click', () => actionDialog.close());
+
 
 
