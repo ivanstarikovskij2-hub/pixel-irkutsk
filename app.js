@@ -68,3 +68,51 @@ document.querySelector('#copy').addEventListener('click', async () => {
     feedback.textContent = 'Текст выделен. Скопируй его через меню устройства.';
   }
 });
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+document.addEventListener('click', event => {
+  const control = event.target.closest('button:not(:disabled), a[href]');
+  if (!control || control.matches('.brand, nav a')) return;
+
+  const bounds = control.getBoundingClientRect();
+  const x = event.detail ? event.clientX - bounds.left : bounds.width / 2;
+  const y = event.detail ? event.clientY - bounds.top : bounds.height / 2;
+  const clamp = (value, limit) => Math.min(limit - 4, Math.max(4, value));
+
+  control.classList.add('hit-control');
+  let surface = control.querySelector('.hit-surface');
+  if (!surface) {
+    surface = document.createElement('span');
+    surface.className = 'hit-surface';
+    surface.setAttribute('aria-hidden', 'true');
+    control.append(surface);
+  }
+
+  const hole = document.createElement('span');
+  hole.className = 'hit-hole';
+  hole.style.left = `${clamp(x, bounds.width)}px`;
+  hole.style.top = `${clamp(y, bounds.height)}px`;
+  hole.style.rotate = `${Math.random() * 360}deg`;
+  surface.append(hole);
+  if (surface.childElementCount > 8) surface.firstElementChild.remove();
+
+  if (reducedMotion.matches) return;
+
+  const effect = document.createElement('span');
+  effect.className = 'hit-effect';
+  effect.setAttribute('aria-hidden', 'true');
+  effect.style.left = `${bounds.left + x}px`;
+  effect.style.top = `${bounds.top + y}px`;
+  for (let i = 0; i < 6; i++) {
+    const spark = document.createElement('span');
+    spark.className = 'hit-spark';
+    spark.style.setProperty('--direction', `${i * 60 - 25}deg`);
+    spark.style.setProperty('--distance', `${18 + (i % 3) * 9}px`);
+    effect.append(spark);
+  }
+  // Keep the flash in the dialog's top layer when a modal is open.
+  const layer = dialog.open ? dialog : document.body;
+  layer.append(effect);
+  window.setTimeout(() => effect.remove(), 320);
+}, { capture: true });
