@@ -62,3 +62,50 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 @keyframes card-in{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
 @media(max-width:680px){.launch-grid{grid-template-columns:1fr}.launch-card{padding:14px 17px}}
 @media(prefers-reduced-motion:reduce){#booking-dialog[open],#action-dialog[open]{animation:none}}
+
+.section-intro{color:var(--muted);margin:0 0 24px}
+.tariffs{gap:20px}
+.tariff-card{overflow:hidden;background:#171421;border:1px solid #554268;border-radius:20px;display:grid;grid-template-rows:auto 1fr}
+.tariff-photo,.contact-photo,.booking-photo{position:relative;margin:0;overflow:hidden;background:#12101a}
+.tariff-photo{height:clamp(170px,24vw,300px)}
+.tariff-photo img,.contact-photo img,.booking-photo img{width:100%;height:100%;display:block;object-fit:cover}
+.tariff-photo:after,.booking-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#171421b3,transparent 58%);pointer-events:none}
+.tariff-photo .image-label{z-index:1}
+.tariff-body{padding:clamp(19px,3vw,36px);display:flex;flex-direction:column;align-items:flex-start}
+.tariff-body>p{margin:12px 0 22px}
+.tariff-body .button{margin-top:auto}
+.price-line{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;width:100%;padding:8px 0;border-bottom:1px solid #554268}
+.price-line strong{font-size:clamp(24px,4vw,47px);letter-spacing:-.06em;line-height:1.15;color:var(--accent)}
+.price-line strong span,.price-line a{font-size:14px;letter-spacing:normal;color:var(--muted)}
+.contact-layout{align-items:start;gap:clamp(16px,4vw,44px)}
+.contact-photo{height:clamp(190px,29vw,350px);border:1px solid #3c6170;border-radius:18px}
+.contact-detail{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.contact-detail .contact-icon{width:30px;height:30px;flex-basis:30px}
+#menu-content .contact-card{padding:12px;gap:6px;background:#102027}
+.contact-card .contact-link{display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;text-decoration:none;font-size:16px}
+.contact-card .contact-link:hover{background:#1b3440}
+.contact-link span:last-child{min-width:0}
+.contact-link strong,.contact-link small{display:block}
+.contact-link small{font-size:13px;font-weight:500;color:var(--muted)}
+.contact-icon{display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:11px;background:#24424d;color:#a6f1f8}
+.contact-icon svg{width:21px;height:21px}
+.contact-icon.vk{background:#21385d;color:#a6ceff}
+.contact-icon.telegram{background:#183c55;color:#8bd8ff}
+.contact-icon.star{background:#493926;color:#ffdd91}
+#booking-dialog{width:min(980px,94vw);padding:0}
+.booking-shell{position:relative;display:grid;grid-template-columns:37% minmax(0,1fr)}
+.booking-photo{min-height:320px}
+.booking-photo img{position:absolute;inset:0}
+.booking-photo:after{background:linear-gradient(0deg,#101117ef,transparent 65%)}
+.booking-photo figcaption{position:absolute;z-index:1;bottom:0;padding:24px;color:#fff}
+.booking-photo figcaption strong,.booking-photo figcaption small{display:block}
+.booking-photo figcaption strong{font-size:clamp(24px,4vw,38px);font-weight:900;letter-spacing:-.05em;line-height:1.05}
+.booking-photo figcaption small{margin-top:8px;color:#e0dbe8}
+.booking-content{padding:clamp(20px,4vw,38px)}
+.booking-shell .close{z-index:2;background:#101117eb;border-radius:50%;width:40px;height:40px}
+@media(max-width:680px){
+  .booking-shell{grid-template-columns:1fr}
+  .booking-photo{min-height:155px}
+  .booking-photo figcaption{padding:16px}
+  .contact-card .contact-link{padding:9px}
+}

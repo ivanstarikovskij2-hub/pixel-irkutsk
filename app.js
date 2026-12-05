@@ -33,11 +33,20 @@ const feedback = document.querySelector('#feedback');
 const irkutskDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Irkutsk' });
 let tariffRequest = false;
 
+function updateBookingPhoto() {
+  const zone = zones[form.elements.zone.value];
+  document.querySelector('#booking-image').src = zone.image;
+  document.querySelector('#booking-zone').textContent = zone.title;
+}
+
+form.elements.zone.addEventListener('change', updateBookingPhoto);
+
 for (const button of document.querySelectorAll('.booking')) {
   button.addEventListener('click', () => {
     tariffRequest = Boolean(button.dataset.preselect);
     document.querySelector('#booking-title').textContent = tariffRequest ? 'Уточнить тариф' : 'Запрос на бронь';
     form.elements.zone.value = button.dataset.preselect ?? activeZone;
+    updateBookingPhoto();
     const today = irkutskDate.format(new Date());
     form.elements.date.min = today;
     if (form.elements.date.value < today) form.elements.date.value = today;
