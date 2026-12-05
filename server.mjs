@@ -393,7 +393,7 @@ function sendPass(res, code, image) {
 <title>${title} · PiXEL</title><link rel="stylesheet" href="/style.css?v=11"></head>
 <body><main class="pass-check"><h1>${title}</h1>${date}</main></body></html>`);
 }
-const assets = /^(?:index\.html|style\.css|booking\.mjs|pricing\.mjs|app\.js|[a-z][a-z0-9-]*\.jpg)$/;
+const assets = /^(?:index\.html|style\.css|booking(?:-demo)?\.mjs|pricing\.mjs|qrcode-browser\.mjs|app\.js|[a-z][a-z0-9-]*\.jpg)$/;
 const types = { html:'text/html; charset=utf-8', css:'text/css; charset=utf-8', js:'text/javascript; charset=utf-8', mjs:'text/javascript; charset=utf-8', jpg:'image/jpeg' };
 const browserRoutes = new Map([['/api/config', 'GET'], ['/api/bookings', 'POST'], ['/api/status', 'POST']]);
 

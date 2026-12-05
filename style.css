@@ -249,6 +249,20 @@ body{background:radial-gradient(ellipse at 75% -18%,#132b49 0,transparent 54%),v
 .pass-check{max-width:640px;margin:12vh auto 0;padding:24px}
 .pass-check h1{font-size:clamp(28px,6vw,48px);margin-bottom:12px}
 .pass-check p{color:#c3d1e4}
+#booking-dialog[data-demo] .live-booking-field{display:none}
+#booking-dialog[data-demo] #booking-contact-group .fields{grid-template-columns:1fr}
+.demo-booking-paid{color:#9df2c5;font-weight:800;margin:10px 0}
+.demo-code-label{margin-top:8px;color:#c3d1e4}
+.demo-code-input{font-family:monospace;font-size:14px;min-width:0}
+#demo-check-dialog{background:#111b2d;border-color:#44627b;width:min(560px,95vw);padding:clamp(20px,5vw,36px)}
+#demo-check-dialog h2{font-size:clamp(25px,6vw,36px);margin-bottom:16px}
+#demo-check-form{display:grid;gap:12px;margin-bottom:16px}
+#demo-check-form .button{justify-self:start}
+#demo-check-error{color:#ffc380}
+.demo-check-times{display:grid;gap:10px;margin:12px 0}
+.demo-check-times div{display:grid;gap:3px;padding:10px 12px;border:1px solid #435571;border-radius:8px}
+.demo-check-times dt{font-size:13px;color:#c3d1e4}
+.demo-check-times dd{margin:0;font-weight:800}
 #booking-dialog a:not(.button){font-size:14px}
 @media(max-width:680px){
   .reserve-layout{grid-template-columns:1fr}

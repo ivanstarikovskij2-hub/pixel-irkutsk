@@ -10,9 +10,9 @@
 <meta name="pixel-booking-api" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script src="app.js?v=9" defer></script>
-<script type="module" src="booking.mjs?v=12"></script>
+<script type="module" src="booking.mjs?v=13"></script>
 </head>
 <body>
 <header class="wrap header">
@@ -106,7 +106,7 @@
     </div>
   </section>
 </main>
-<footer class="wrap footer"><a class="brand" href="#top">PI<span>×</span>EL</a><span>Иркутск · Лермонтова, 277</span></footer>
+<footer class="wrap footer"><a class="brand" href="#top">PI<span>×</span>EL</a><a href="#check-booking">Проверить код брони</a><span>Иркутск · Лермонтова, 277</span></footer>
 <dialog id="menu-dialog" aria-label="Раздел сайта">
   <div class="menu-screen">
     <div class="menu-top">
@@ -134,17 +134,17 @@
             <label>Тариф<select name="tariff"></select></label>
             <label>Дата<input name="date" type="date" required></label>
             <label>Время по Иркутску<input name="time" type="time" step="900" required value="18:00"></label>
-            <label>Длительность<select name="hours"></select></label>
+            <label class="live-booking-field">Длительность<select name="hours"></select></label>
             <label id="booking-places">Игровых мест<input name="places" type="number" min="1" max="200" value="1" required></label>
           </div>
         </fieldset>
-        <fieldset class="reserve-group">
-          <legend>Контакты</legend>
+        <fieldset id="booking-contact-group" class="reserve-group">
+          <legend>Данные для брони</legend>
           <div class="fields">
             <label>Имя<input name="name" autocomplete="given-name" minlength="2" maxlength="80" required></label>
-            <label>Телефон<input name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="+7 900 000-00-00" required></label>
+            <label class="live-booking-field">Телефон<input name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="+7 900 000-00-00" required></label>
           </div>
-          <details class="reserve-extra">
+          <details class="reserve-extra live-booking-field">
             <summary>Добавить Telegram или комментарий</summary>
             <div class="fields">
               <label>Telegram<input name="telegram" maxlength="33" placeholder="@username"></label>
@@ -184,10 +184,41 @@
         </section>
         <p class="booking-note">Сохрани ссылку на эту страницу, чтобы проверить статус заявки.</p>
       </section>
+      <section id="demo-booking-result" hidden>
+        <p id="demo-booking-paid" class="demo-booking-paid"></p>
+        <p class="booking-note">Сумма только для проверки. Деньги не списаны, место не зарезервировано.</p>
+        <div class="reserve-pass">
+          <img id="demo-booking-qr" width="168" height="168" alt="QR-код тестовой брони" hidden>
+          <div>
+            <h3>Код брони</h3>
+            <label class="demo-code-label">Код для ручной проверки<input id="demo-booking-code" class="demo-code-input" readonly></label>
+            <a id="demo-booking-link" target="_blank" rel="noopener noreferrer">Проверить код</a>
+          </div>
+        </div>
+      </section>
       <p id="feedback" role="status"></p>
       <a id="booking-call" class="button" href="tel:+79149006464">Позвонить для брони</a>
     </div>
   </div>
+</dialog>
+
+<dialog id="demo-check-dialog" aria-labelledby="demo-check-title">
+  <button class="close" type="button" aria-label="Закрыть">×</button>
+  <h2 id="demo-check-title">Проверить код брони</h2>
+  <form id="demo-check-form">
+    <label>Код или ссылка из QR<input name="code" required maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+    <button class="button" type="submit">Проверить</button>
+  </form>
+  <p id="demo-check-error" role="status" hidden></p>
+  <section id="demo-check-result" aria-live="polite" hidden>
+    <p id="demo-check-payment" class="demo-booking-paid"></p>
+    <dl class="demo-check-times">
+      <div><dt>Время визита</dt><dd id="demo-check-visit"></dd></div>
+      <div><dt>Время регистрации</dt><dd id="demo-check-registered"></dd></div>
+    </dl>
+    <p id="demo-check-zone" class="booking-note"></p>
+    <p class="booking-note">Тестовый код. Деньги не списаны, место не зарезервировано.</p>
+  </section>
 </dialog>
 
 <dialog id="action-dialog" aria-labelledby="action-title">
