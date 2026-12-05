@@ -9,15 +9,14 @@
 <meta property="og:description" content="ПК и PS5 в Иркутске, ул. Лермонтова, 277.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
-<script src="app.js?v=3" defer></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script src="app.js?v=4" defer></script>
 </head>
 <body>
 <header class="wrap header">
   <a class="brand" href="#top" aria-label="PiXEL, главная">PI<span>×</span>EL</a>
   <nav aria-label="Навигация"><a href="#zones">Зоны</a><a href="#tariffs">Тарифы</a><a href="#contacts">Контакты</a></nav>
   <div class="header-actions">
-    <button id="sound-toggle" class="button outline" type="button" aria-pressed="true">Звук включён</button>
     <button class="button outline booking">Забронировать</button>
   </div>
 </header>
@@ -32,6 +31,11 @@
     </div>
     <p class="image-label">Иллюстративное фото</p>
   </section>
+  <div class="launch-grid">
+    <a class="launch-card" href="#zones"><strong>Игровые зоны</strong><span>Игровые ПК и PlayStation 5</span></a>
+    <a class="launch-card" href="#tariffs"><strong>Тарифы</strong><span>Узнать цену у администратора</span></a>
+    <a class="launch-card" href="#contacts"><strong>Контакты</strong><span>Адрес, график и маршрут</span></a>
+  </div>
   <section id="zones" class="section" aria-labelledby="zones-title">
     <div class="section-head"><h2 id="zones-title">Игровые зоны</h2><div class="switch" aria-label="Выбор зоны">
       <button type="button" class="zone" data-zone="pc" aria-pressed="true">ПК</button>
@@ -59,7 +63,7 @@
       <h2>Как нас найти</h2>
       <p class="address">Иркутск, ул. Лермонтова, 277 · 1-й этаж</p>
       <dl><div><dt>Понедельник — четверг</dt><dd>10:00–23:00</dd></div><div><dt>Пятница — воскресенье</dt><dd>10:00–01:00</dd></div></dl>
-      <div class="actions"><a class="button" href="https://2gis.ru/irkutsk/directions/points/%7C104.272466%2C52.248962%3B70000001104132094">Построить маршрут</a><a class="button outline" href="tel:+79149006464">Позвонить</a></div>
+      <div class="actions"><a class="button contact-action" data-description="Иркутск, ул. Лермонтова, 277 · 1-й этаж" data-confirm="Открыть маршрут в 2ГИС" href="https://2gis.ru/irkutsk/directions/points/%7C104.272466%2C52.248962%3B70000001104132094">Построить маршрут</a><a class="button outline contact-action" data-description="+7 (914) 900-64-64" data-confirm="Позвонить в PiXEL" href="tel:+79149006464">Позвонить</a></div>
     </div>
     <div class="contact-card">
       <a href="tel:+79149006464">+7 (914) 900-64-64</a>
@@ -82,9 +86,10 @@
   </div>
 </dialog>
 <dialog id="booking-dialog" aria-labelledby="booking-title">
-  <form id="booking-form">
+  <div class="booking-shell">
     <button class="close" type="button" aria-label="Закрыть">×</button>
     <h2 id="booking-title">Запрос в клуб</h2>
+    <form id="booking-form">
     <p id="booking-purpose">Выбери параметры визита. Свободные места и стоимость уточнит администратор.</p>
     <div class="fields">
       <label>Зона<select name="zone"><option value="pc">Игровые ПК</option><option value="ps">PlayStation 5</option></select></label>
@@ -94,11 +99,19 @@
       <label>Длительность<select name="duration"><option>1 час</option><option selected>2 часа</option><option>3 часа</option><option>5 часов</option></select></label>
     </div>
     <button class="button" type="submit">Подготовить сообщение</button>
+    </form>
     <div id="request" hidden><label>Текст для администратора<textarea id="message" rows="4" readonly></textarea></label>
       <div class="actions"><button class="button outline" id="copy" type="button">Скопировать</button><a class="button" href="https://t.me/+79149006464" target="_blank" rel="noopener">Открыть Telegram</a></div>
+      <button class="text-button" id="edit-request" type="button">Изменить параметры</button>
     </div>
     <p id="feedback" role="status"></p><a href="tel:+79149006464">Позвонить администратору</a>
-  </form>
+  </div>
+</dialog>
+<dialog id="action-dialog" aria-labelledby="action-title">
+  <button class="close" type="button" aria-label="Закрыть">×</button>
+  <h2 id="action-title"></h2>
+  <p id="action-description"></p>
+  <a id="action-link" class="button"></a>
 </dialog>
 </body>
 </html>
