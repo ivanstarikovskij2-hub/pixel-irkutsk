@@ -125,3 +125,48 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 .rate-bonus strong{color:#8de9fb;font-size:20px}
 .rate-bonus span{color:var(--muted);font-size:14px}
 .contact-photo img{object-position:center 55%}
+
+/* PiXEL uses a split photo hero and a compact price board. */
+:root{--bg:#090c13;--panel:#111827;--ink:#f3f6ff;--muted:#a8b7cc;--accent:#78dfff;--line:#273750}
+body{background:radial-gradient(ellipse at 75% -18%,#132b49 0,transparent 54%),var(--bg)}
+.header{min-height:77px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.header nav a,.menu-top nav a{font-size:14px;font-weight:700;color:#c5d3e6}
+.header nav a:hover,.menu-top nav a:hover{color:var(--accent)}
+.brand{font-size:34px;letter-spacing:-.08em}
+.brand span{display:inline-grid;place-items:center;width:.88em;height:.88em;margin:0 .08em 0 .11em;border:1px solid #78dfff8c;line-height:.75}
+.button{border-radius:8px}
+.hero{min-height:480px;grid-template-columns:42% 58%;align-items:stretch;background:#0d1421;border:1px solid #31425e;border-radius:20px}
+.hero::after{display:none}
+.hero-copy{grid-column:1;grid-row:1;align-self:center;padding:clamp(23px,4.1vw,65px);max-width:unset}
+.hero-visual{position:relative;grid-column:2;grid-row:1;min-width:0;min-height:385px;margin:0;background:#111b36;isolation:isolate}
+.hero-visual::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0d1421,transparent 28%),linear-gradient(0deg,#070e1cd9,transparent 28%);z-index:0;pointer-events:none}
+.hero-image{z-index:-1;object-position:center}
+.hero-caption{position:absolute;z-index:1;inset:auto 18px 15px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#dfecff}
+.hero-caption span{font-weight:800}
+.hero-copy h1{font-size:clamp(62px,8.5vw,120px);line-height:.83;letter-spacing:-.085em;margin:21px 0}
+.hero-copy h1 span{display:inline-block;color:var(--accent);text-shadow:0 0 46px #2fa5e14a}
+.hero-copy>p:not(.eyebrow){font-size:16px;color:#c4d2e7}
+.home-rates{padding-top:27px}
+.home-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.home-section-head h2{font-size:clamp(28px,4vw,47px);margin:0}
+.home-section-head a{color:var(--accent);font-weight:800;font-size:14px}
+.home-rates .launch-grid{gap:14px;margin-top:12px}
+.home-rates .launch-card{min-height:137px;padding:17px 19px;border:1px solid #2e4564;background:linear-gradient(148deg,#142139,#0f1625 80%);box-shadow:inset 0 1px 0 #92c1ff22}
+.home-rates .launch-card:hover{border-color:var(--accent);background:#192d49}
+.home-rates .launch-card .rate-type{color:#e5edfc;font-weight:800}
+.home-rates .launch-card strong{color:var(--accent);font-size:clamp(29px,4vw,47px);line-height:1.04}
+.home-rates .launch-card strong small{color:#aabed2;font-size:14px;letter-spacing:0}
+.home-rates .visit-card strong{font-size:clamp(23px,3vw,34px)}
+.zone-photo img{object-position:center 55%}
+#menu-dialog[data-section=zones]{--accent:#78dfff;--glow:#123665}
+#menu-dialog[data-section=zones][data-zone=ps]{--accent:#b9aeff;--glow:#272451}
+@media(max-width:900px){.hero{grid-template-columns:46% 54%}}
+@media(max-width:680px){
+  .header{margin-bottom:12px}
+  .hero{grid-template-columns:1fr;min-height:0;gap:0}
+  .hero-copy{grid-column:1;grid-row:1}
+  .hero-visual{grid-column:1;grid-row:2;min-height:225px}
+  .hero-visual::after{background:linear-gradient(0deg,#070e1ce6,transparent 43%)}
+  .hero-copy h1{font-size:clamp(63px,13.8vw,95px)}
+  .home-rates .launch-card{min-height:105px}
+}

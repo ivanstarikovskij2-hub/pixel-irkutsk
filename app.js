@@ -1,28 +1,29 @@
 const zones = {
   pc: {
-    tag: 'ПК-ЗОНА', title: 'Игровые ПК', image: 'club-pc.jpg', bookingImage: 'club-book-pc.jpg',
+    tag: 'ПК-ЗОНА', title: 'Игровые ПК', image: 'night-pc.jpg', bookingImage: 'night-book.jpg',
     description: 'Выбери время для соло-сессии или игры с друзьями. Попроси администратора подобрать соседние места для команды.'
   },
   ps: {
-    tag: 'TV-ЗОНА', title: 'PlayStation 5', image: 'club-ps.jpg', bookingImage: 'club-book-ps.jpg',
+    tag: 'TV-ЗОНА', title: 'PlayStation 5', image: 'night-tv.jpg', bookingImage: 'club-book-ps.jpg',
     description: 'Запланируй игру на PlayStation 5 с друзьями. Уточни у администратора доступные игры и число геймпадов.'
   }
 };
 
 let activeZone = 'pc';
 const zoneButtons = document.querySelectorAll('.zone');
+function selectZone(id) {
+  activeZone = id;
+  const zone = zones[id];
+  document.querySelector('#zone-tag').textContent = zone.tag;
+  document.querySelector('#zone-title').textContent = zone.title;
+  document.querySelector('#zone-description').textContent = zone.description;
+  document.querySelector('#zone-image').src = zone.image;
+  menu.dataset.zone = id;
+  reveal(document.querySelector('.zone-card'));
+  for (const item of zoneButtons) item.setAttribute('aria-pressed', String(item.dataset.zone === id));
+}
 for (const button of zoneButtons) {
-  button.addEventListener('click', () => {
-    activeZone = button.dataset.zone;
-    const zone = zones[activeZone];
-    document.querySelector('#zone-tag').textContent = zone.tag;
-    document.querySelector('#zone-title').textContent = zone.title;
-    document.querySelector('#zone-description').textContent = zone.description;
-    document.querySelector('#zone-image').src = zone.image;
-    menu.dataset.zone = activeZone;
-    reveal(document.querySelector('.zone-card'));
-    for (const item of zoneButtons) item.setAttribute('aria-pressed', String(item === button));
-  });
+  button.addEventListener('click', () => selectZone(button.dataset.zone));
 }
 
 const dialog = document.querySelector('#booking-dialog');
@@ -131,6 +132,7 @@ for (const link of menuLinks) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const id = link.hash.slice(1);
+    if (link.dataset.zoneLink) selectZone(link.dataset.zoneLink);
     if (currentPanel === panel.get(id)) return;
     restorePanel();
     currentPanel = panel.get(id);
