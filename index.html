@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PiXEL — компьютерный клуб в Иркутске</title>
+<meta name="description" content="Игровые ПК и PlayStation 5 в Академгородке. Иркутск, Лермонтова, 277. График работы, маршрут и запись.">
+<meta property="og:title" content="PiXEL — компьютерный клуб">
+<meta property="og:description" content="ПК и PS5 в Иркутске, ул. Лермонтова, 277.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="wrap header">
+  <a class="brand" href="#top" aria-label="PiXEL, главная">PI<span>×</span>EL</a>
+  <nav aria-label="Навигация"><a href="#zones">Зоны</a><a href="#tariffs">Тарифы</a><a href="#contacts">Контакты</a></nav>
+  <button class="button outline booking">Забронировать</button>
+</header>
+<main id="top" class="wrap">
+  <section class="hero" aria-labelledby="main-title">
+    <img class="hero-image" src="arena.jpg" alt="">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot"></span> ИРКУТСК · АКАДЕМГОРОДОК</p>
+      <h1 id="main-title">ТВОЯ<br>ИГРА<span>.</span></h1>
+      <p>Компьютерный клуб PiXEL. Игровые ПК и PlayStation 5 на Лермонтова, 277.</p>
+      <div class="actions"><button class="button booking">Забронировать</button><a class="button outline" href="#zones">Выбрать зону</a></div>
+    </div>
+    <p class="image-label">Иллюстративное фото</p>
+  </section>
+  <section id="zones" class="section" aria-labelledby="zones-title">
+    <div class="section-head"><h2 id="zones-title">Игровые зоны</h2><div class="switch" aria-label="Выбор зоны">
+      <button type="button" class="zone" data-zone="pc" aria-pressed="true">ПК</button>
+      <button type="button" class="zone" data-zone="ps" aria-pressed="false">PlayStation 5</button>
+    </div></div>
+    <div class="zone-card">
+      <div class="zone-photo"><img id="zone-image" src="arena.jpg" alt=""><span class="image-label">Иллюстративное фото</span></div>
+      <div class="zone-copy" aria-live="polite">
+        <p id="zone-tag" class="eyebrow">ПК-ЗОНА</p>
+        <h3 id="zone-title">Игровые ПК</h3>
+        <p id="zone-description">Выбери время для соло-сессии или игры с друзьями. Попроси администратора подобрать соседние места для команды.</p>
+        <button class="button outline booking">Выбрать время</button>
+      </div>
+    </div>
+  </section>
+  <section id="tariffs" class="section">
+    <h2>Тарифы</h2>
+    <div class="tariffs">
+      <div><h3>Игровые ПК</h3><p>Уточни стоимость часа и доступные пакеты.</p><button class="text-button booking" data-preselect="pc">Уточнить тариф ПК</button></div>
+      <div><h3>TV-зона с PS5</h3><p>Уточни стоимость аренды зоны на нужное время.</p><button class="text-button booking" data-preselect="ps">Уточнить тариф PS5</button></div>
+    </div>
+  </section>
+  <section id="contacts" class="section contacts">
+    <div>
+      <h2>Как нас найти</h2>
+      <p class="address">Иркутск, ул. Лермонтова, 277 · 1-й этаж</p>
+      <dl><div><dt>Понедельник — четверг</dt><dd>10:00–23:00</dd></div><div><dt>Пятница — воскресенье</dt><dd>10:00–01:00</dd></div></dl>
+      <div class="actions"><a class="button" href="https://2gis.ru/irkutsk/directions/points/%7C104.272466%2C52.248962%3B70000001104132094">Построить маршрут</a><a class="button outline" href="tel:+79149006464">Позвонить</a></div>
+    </div>
+    <div class="contact-card">
+      <a href="tel:+79149006464">+7 (914) 900-64-64</a>
+      <a href="https://vk.com/pixel38">ВКонтакте</a>
+      <a href="https://t.me/PiXELCL">Telegram · новости и акции</a>
+      <a href="https://2gis.ru/irkutsk/gallery/firm/70000001104132094">Фото клуба и входа в 2ГИС</a>
+      <a href="https://2gis.ru/irkutsk/firm/70000001104132094/tab/reviews">Отзывы в 2ГИС</a>
+    </div>
+  </section>
+</main>
+<footer class="wrap footer"><a class="brand" href="#top">PI<span>×</span>EL</a><span>Иркутск · Лермонтова, 277</span><span>Демонстрационная версия сайта</span></footer>
+<dialog id="booking-dialog" aria-labelledby="booking-title">
+  <form id="booking-form">
+    <button class="close" type="button" aria-label="Закрыть">×</button>
+    <h2 id="booking-title">Запрос в клуб</h2>
+    <p id="booking-purpose">Выбери параметры визита. Свободные места и стоимость уточнит администратор.</p>
+    <div class="fields">
+      <label>Зона<select name="zone"><option value="pc">Игровые ПК</option><option value="ps">PlayStation 5</option></select></label>
+      <label>Игроков<input name="players" type="number" min="1" max="30" value="2" required></label>
+      <label>Дата в Иркутске<input name="date" type="date" required></label>
+      <label>Время<input name="time" type="time" required value="18:00"></label>
+      <label>Длительность<select name="duration"><option>1 час</option><option selected>2 часа</option><option>3 часа</option><option>5 часов</option></select></label>
+    </div>
+    <button class="button" type="submit">Подготовить сообщение</button>
+    <div id="request" hidden><label>Текст для администратора<textarea id="message" rows="4" readonly></textarea></label>
+      <div class="actions"><button class="button outline" id="copy" type="button">Скопировать</button><a class="button" href="https://t.me/+79149006464" target="_blank" rel="noopener">Открыть Telegram</a></div>
+    </div>
+    <p id="feedback" role="status"></p><a href="tel:+79149006464">Позвонить администратору</a>
+  </form>
+</dialog>
+</body>
+</html>
